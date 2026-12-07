@@ -60,3 +60,24 @@
     observer.observe(element);
   });
 }());
+
+/* Ride videos: nothing loads from YouTube until a visitor presses play. */
+(function () {
+  'use strict';
+  Array.prototype.forEach.call(document.querySelectorAll('.ride-video[data-video]'), function (button) {
+    button.addEventListener('click', function () {
+      if (button.classList.contains('is-playing')) return;
+      var id = button.getAttribute('data-video');
+      if (!/^[\w-]{11}$/.test(id)) return;
+      var frame = document.createElement('iframe');
+      frame.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0';
+      frame.title = (button.getAttribute('aria-label') || 'Ride video').replace(/^Play video: /, '');
+      frame.allow = 'accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen';
+      frame.allowFullscreen = true;
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      button.textContent = '';
+      button.appendChild(frame);
+      button.classList.add('is-playing');
+    });
+  });
+}());
