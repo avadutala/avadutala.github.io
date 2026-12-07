@@ -82,7 +82,7 @@ The three public records are:
 
 - [SAE paper: Vector Load Simplified Duty Cycle for Lower Control Arm](https://saemobilus.sae.org/papers/vector-load-simplified-duty-cycle-lower-control-arm-2020-01-1058) — corrected from the earlier 2019 reference to SAE Technical Paper 2020-01-1058, published April 14, 2020; DOI 10.4271/2020-01-1058. Vidya Avadutala is a co-author.
 - [Patent: Vehicle fuel storage mounting system](https://patents.google.com/patent/US12145435B2/en) — US12145435B2, granted November 19, 2024; Vidya Sagar Avadutala is a co-inventor.
-- [Master’s thesis: Dynamic Analysis of Cracks in Composite Materials](https://www.diva-portal.org/smash/get/diva2:833463/FULLTEXT01.pdf) — Blekinge Institute of Technology, 2005.
+- Master’s thesis: Dynamic Analysis of Cracks in Composite Materials — Blekinge Institute of Technology, 2005. Mentioned on the page without a link to the PDF, at Vidya’s request.
 
 The full LinkedIn profile was unavailable during this refinement. The career timeline therefore relies on the supplied website details, with the research records above independently checked. No additional roles, employment dates, performance metrics, or achievements were invented, and this package does not claim to contain a complete LinkedIn export.
 
