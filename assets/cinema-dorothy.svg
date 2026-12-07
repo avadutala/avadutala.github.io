@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750" fill="none" role="img" aria-labelledby="dorothy-title dorothy-desc">
+  <title id="dorothy-title">Music that will not leave</title>
+  <desc id="dorothy-desc">An original abstract illustration of a glowing amber record with rippling rings, rising sound bars, and floating musical notes in deep indigo, inspired by the feeling of a film's music staying in the mind.</desc>
+  <defs>
+    <linearGradient id="dorothy-night" x1="600" y1="0" x2="600" y2="750" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1B1B3F"/>
+      <stop offset=".6" stop-color="#2F2F5C"/>
+      <stop offset="1" stop-color="#23234A"/>
+    </linearGradient>
+    <radialGradient id="dorothy-glow" cx="0" cy="0" r="1" gradientTransform="translate(640 300) scale(430 330)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E9B96C" stop-opacity=".5"/>
+      <stop offset=".5" stop-color="#8B6FB0" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#8B6FB0" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="dorothy-frame"><path d="M0 0h1200v750H0z"/></clipPath>
+  </defs>
+  <g clip-path="url(#dorothy-frame)">
+    <path fill="url(#dorothy-night)" d="M0 0h1200v750H0z"/>
+    <path fill="url(#dorothy-glow)" d="M0 0h1200v750H0z"/>
+    <g stroke="#8E88C4">
+      <circle cx="640" cy="300" r="330" stroke-opacity=".18" stroke-width="2"/>
+      <circle cx="640" cy="300" r="272" stroke-opacity=".28" stroke-width="2"/>
+      <circle cx="640" cy="300" r="216" stroke-opacity=".4" stroke-width="2"/>
+    </g>
+    <circle cx="640" cy="300" r="164" fill="#45427C"/>
+    <g stroke="#6F6AA6" stroke-opacity=".55">
+      <circle cx="640" cy="300" r="150"/><circle cx="640" cy="300" r="138"/><circle cx="640" cy="300" r="126"/><circle cx="640" cy="300" r="114"/>
+    </g>
+    <circle cx="640" cy="300" r="98" fill="#E0A85A"/>
+    <circle cx="640" cy="300" r="86" stroke="#F3E3C2" stroke-opacity=".5"/>
+    <circle cx="640" cy="300" r="34" fill="#2F2F5C"/>
+    <circle cx="640" cy="300" r="8" fill="#F3E3C2"/>
+    <g fill="#F0C27A" opacity=".92">
+      <rect x="40" y="590" width="34" height="160" rx="5"/><rect x="92" y="540" width="34" height="210" rx="5"/><rect x="144" y="486" width="34" height="264" rx="5"/><rect x="196" y="560" width="34" height="190" rx="5"/><rect x="248" y="512" width="34" height="238" rx="5"/><rect x="300" y="456" width="34" height="294" rx="5"/><rect x="352" y="530" width="34" height="220" rx="5"/><rect x="404" y="490" width="34" height="260" rx="5"/><rect x="456" y="566" width="34" height="184" rx="5"/><rect x="508" y="506" width="34" height="244" rx="5"/><rect x="560" y="548" width="34" height="202" rx="5"/><rect x="612" y="470" width="34" height="280" rx="5"/><rect x="664" y="524" width="34" height="226" rx="5"/><rect x="716" y="574" width="34" height="176" rx="5"/><rect x="768" y="500" width="34" height="250" rx="5"/><rect x="820" y="544" width="34" height="206" rx="5"/><rect x="872" y="476" width="34" height="274" rx="5"/><rect x="924" y="552" width="34" height="198" rx="5"/><rect x="976" y="518" width="34" height="232" rx="5"/><rect x="1028" y="580" width="34" height="170" rx="5"/><rect x="1080" y="534" width="34" height="216" rx="5"/><rect x="1132" y="596" width="34" height="154" rx="5"/>
+    </g>
+    <g fill="#C9553F" opacity=".9">
+      <rect x="144" y="486" width="34" height="16" rx="5"/><rect x="300" y="456" width="34" height="16" rx="5"/><rect x="612" y="470" width="34" height="16" rx="5"/><rect x="872" y="476" width="34" height="16" rx="5"/>
+    </g>
+    <g stroke="#F3E3C2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".85">
+      <path d="M232 250v-84l50-12v76M232 186l50-12"/>
+      <path d="M1010 214v-76c0 20 34 14 30 41"/>
+      <path d="M930 396v-56c0 14 24 10 21 29" stroke-width="3.5" opacity=".7"/>
+    </g>
+    <g fill="#F3E3C2" opacity=".85">
+      <ellipse cx="220" cy="253" rx="15" ry="11" transform="rotate(-18 220 253)"/><ellipse cx="270" cy="233" rx="15" ry="11" transform="rotate(-18 270 233)"/><ellipse cx="998" cy="217" rx="15" ry="11" transform="rotate(-18 998 217)"/><ellipse cx="922" cy="398" rx="10" ry="7.5" transform="rotate(-18 922 398)" opacity=".8"/>
+    </g>
+    <g fill="#D9D6EB">
+      <circle cx="120" cy="96" r="1.7" opacity=".7"/><circle cx="388" cy="70" r="1.2" opacity=".5"/><circle cx="1084" cy="92" r="1.6" opacity=".65"/><circle cx="900" cy="54" r="1" opacity=".5"/><circle cx="1150" cy="320" r="1.2" opacity=".4"/><circle cx="70" cy="360" r="1.2" opacity=".4"/>
+    </g>
+  </g>
+</svg>
