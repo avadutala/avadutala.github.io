@@ -3,7 +3,7 @@
   'use strict';
   var root = document.documentElement;
 
-  /* Light / dark switch, added to the navigation. Light is the default. */
+  /* Light / dark switch, added to the navigation. Dark is the default (set on the html tag); a stored choice overrides it. */
   var links = document.querySelector('.nav-links');
   if (links) {
     var button = document.createElement('button');
