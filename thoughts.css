@@ -1,0 +1,32 @@
+/* My Thoughts — a quiet reading column for ideas and notes. */
+.thoughts-hero { padding: 70px 0 44px; max-width: 860px; }
+.thoughts-hero h1 { margin-bottom: 22px; }
+.thoughts-hero > p:not(.eyebrow) { color: var(--muted); font-size: 19px; line-height: 1.75; max-width: 680px; }
+.thoughts-list { border-top: 1px solid var(--line); }
+.thought { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 60px; padding: 54px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 115px; }
+.thought-meta { padding-top: 9px; color: var(--muted); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+.thought-meta time { display: block; color: var(--green); font-weight: 650; }
+.thought-meta .thought-topic { display: block; margin-top: 7px; }
+.thought-body { max-width: 720px; }
+.thought-body h2 { font-size: clamp(29px,3.2vw,40px); margin-bottom: 20px; }
+.thought-body p { color: #3f4c45; font-size: 17px; line-height: 1.85; }
+.thought-body blockquote { margin: 26px 0; padding-left: 24px; border-left: 3px solid var(--terracotta); color: var(--forest); font: 400 23px/1.5 var(--serif); letter-spacing: -.02em; }
+.thought-body a { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+.thoughts-empty { padding: 58px 0; border-bottom: 1px solid var(--line); color: var(--muted); font: italic 400 24px/1.5 var(--serif); }
+/* The placeholder disappears as soon as the first entry is added above it. */
+.thought ~ .thoughts-empty { display: none; }
+
+@media (max-width: 1079px) {
+  .thought { grid-template-columns: 150px minmax(0,1fr); gap: 36px; padding: 44px 0; }
+}
+@media (max-width: 759px) {
+  .thoughts-hero { padding: 46px 0 32px; }
+  .thoughts-hero > p:not(.eyebrow) { font-size: 17px; }
+  .thought { display: block; padding: 34px 0 38px; scroll-margin-top: 95px; }
+  .thought-meta { padding-top: 0; margin-bottom: 14px; }
+  .thought-meta time, .thought-meta .thought-topic { display: inline; margin: 0; }
+  .thought-meta .thought-topic::before { content: ' · '; }
+  .thought-body p { font-size: 16px; }
+  .thought-body blockquote { font-size: 21px; padding-left: 18px; }
+  .thoughts-empty { padding: 40px 0; font-size: 21px; }
+}

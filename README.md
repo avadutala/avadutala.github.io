@@ -6,14 +6,15 @@ Refined static website for the existing avadutala.github.io GitHub Pages reposit
 
 - index.html — home, with a clear professional introduction, a mountain biker riding the trail, a spinning gramophone record beside the Ilaiyaraaja feature, and a tennis rally.
 - interests.html — a mountain biker following the trail and a tennis rally, plus other interests.
-- movies.html — a working film-projector illustration, the Odyssey feature and all 22 previous films, each with original title artwork, plus gallery/journal views, search, theme filters, sorting, and a reading dialog.
+- movies.html — a working film-projector illustration, the “Recently watched” spotlight (currently Dorothy) and 23 collection films including Odyssey, the previous spotlight, each with original title artwork, plus gallery/journal views, search, theme filters, sorting, and a reading dialog.
 - places.html — an animated globe and aeroplane beside an interactive world map, 22 places visited or lived in, six wishlist destinations, and the complete travel notebook.
 - engineering.html — an animated conceptual structural frame, the current SyberJet role, expertise areas, an expandable career timeline, two public engineering stories, and the master’s thesis.
 - books.html — an open book with a turning paper leaf, 15 illustrated works, a Project Hail Mary spotlight, fuller book introductions, reading questions, searchable themes, Shelf/Reading notes views, and an interactive reader.
 - music.html — a slowly turning record and a personal tribute to Ilaiyaraaja, with reflections on love, passion, creativity, sorrow, and happiness, plus a link to his official music page.
 - contact.html — a note gently lifting from its envelope, beside the email and LinkedIn details.
 - 404.html — a mountain biker on a custom missing-page screen with links back to Home, Music, and Contact.
-- about.html, experience.html, projects.html, blog.html, notes.html — redirects preserving existing URLs; Notes and Blog now lead directly to Music.
+- thoughts.html — My Thoughts, a blog of ideas and reflections, newest entry first. Styled by thoughts.css. To add an entry, copy the commented template inside thoughts.html and fill it in; the “first entry is on its way” note hides itself once an entry exists.
+- about.html, experience.html, projects.html, blog.html, notes.html — redirects preserving existing URLs; Notes leads to Music and Blog leads to My Thoughts.
 
 ## Preview
 
@@ -67,7 +68,7 @@ The geography is a bundled local SVG derived from the official Natural Earth lan
 
 ### Movies
 
-The 22-film collection has individual original SVG title artworks, plus the separate Odyssey feature. Gallery emphasizes the artwork; Journal gives the reflections more space. Search works across film titles, themes, and reflections, theme buttons narrow the collection, and the order control switches between the original collection order and Title A–Z.
+The 23-film collection has individual original SVG title artworks, plus the separate “Recently watched” spotlight for the latest film (currently Dorothy, with assets/cinema-dorothy.svg). When a newer film takes the spotlight, the previous one moves into the gallery as a normal card; assets/films/dorothy.svg is ready for that. Gallery emphasizes the artwork; Journal gives the reflections more space. Search works across film titles, themes, and reflections, theme buttons narrow the collection, and the order control switches between the original collection order and Title A–Z.
 
 Select Read my reflection to open a film’s reading dialog. Previous/Next buttons and the left/right arrow keys move through the currently filtered collection. Escape or the close button returns to the page. The original reflections remain on the page, and Sakhi retains its all-time-favorite description.
 
@@ -147,7 +148,7 @@ Keep the assets folder and all linked stylesheets/scripts with the HTML files. N
 
 ## Assets and content
 
-The SVG landscape, animated page scenes, cinema image, record-inspired Music artwork, 22 film title artworks, and 15 book title artworks are original decorative illustrations. They are not photographs of Vidya, official movie posters, an official Odyssey poster, or reproductions of publishers’ book covers. The map geography is attributed separately as described above. The old banner_final_14books.jpg has been removed from this updated website.
+The SVG landscape, animated page scenes, cinema image, record-inspired Music artwork, 23 film title artworks, and 15 book title artworks are original decorative illustrations. They are not photographs of Vidya, official movie posters, an official Odyssey poster, or reproductions of publishers’ book covers. The map geography is attributed separately as described above. The old banner_final_14books.jpg has been removed from this updated website.
 
 Odyssey is presented using the supplied title and personal viewing reaction; no director, cast, release year, rating, or exact runtime has been inferred. Sakhi retains its existing all-time-favorite description. Existing professional details and personal memories are carried over from the supplied website.
 
