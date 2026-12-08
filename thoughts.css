@@ -57,3 +57,20 @@
   .wv-label { font-size: 19px; } .wv-axis-label { font-size: 17px; } .wv-tag { font-size: 21px; }
 }
 @media print { .wv-draw { animation: none; stroke-dashoffset: 0; } }
+
+/* Give-and-take figures */
+.gt-left { fill: var(--green); }
+.gt-right { fill: var(--terracotta); }
+.gt-orb { animation: gt-pulse 2.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.gt-orb-left { fill: var(--green); }
+.gt-orb-right { fill: var(--terracotta); animation-delay: -1.4s; }
+.gt-arc, .gt-head { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.gt-arc { stroke-dasharray: 3 9; animation: gt-flow 1.5s linear infinite; }
+.gt-arc-give { stroke: var(--green); }
+.gt-arc-take { stroke: var(--terracotta); }
+.gt-bar-up { fill: var(--green); opacity: .22; }
+.gt-bar-down { fill: var(--terracotta); opacity: .22; }
+.wv-tag.gt-hate { fill: var(--terracotta); }
+@keyframes gt-flow { to { stroke-dashoffset: -24; } }
+@keyframes gt-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.82); opacity: .75; } }
+@media (prefers-reduced-motion: reduce) { .gt-arc, .gt-orb { animation: none; } }
