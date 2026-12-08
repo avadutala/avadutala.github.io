@@ -105,3 +105,13 @@ details.thought[open] > .thought-body { animation: thought-open .45s ease both; 
 }
 @media (prefers-reduced-motion: reduce) { details.thought[open] > .thought-body { animation: none; } }
 @media print { details.thought > .thought-body { margin-left: 0; } }
+
+/* Pride figures */
+.pr-dot { fill: var(--muted); opacity: .5; }
+.pr-star { fill: var(--green); }
+.pr-fake { fill: var(--terracotta); }
+.pr-ring { fill: none; stroke: var(--green); stroke-width: 2; opacity: .45; }
+.pr-gap { fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-dasharray: 4 6; stroke-linecap: round; opacity: .8; }
+.pr-fog { fill: var(--terracotta); opacity: .14; }
+.pr-note { fill: var(--terracotta); font: 600 15px/1 var(--sans, system-ui, sans-serif); }
+@media (max-width: 759px) { .pr-note { font-size: 19px; } }
