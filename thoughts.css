@@ -74,3 +74,34 @@
 @keyframes gt-flow { to { stroke-dashoffset: -24; } }
 @keyframes gt-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.82); opacity: .75; } }
 @media (prefers-reduced-motion: reduce) { .gt-arc, .gt-orb { animation: none; } }
+
+/* ---------- Entries as expandable cards ---------- */
+.thoughts-list { border-top: 0; display: grid; gap: 16px; }
+details.thought { display: block; padding: 0; border: 1px solid var(--line); border-radius: 22px; background: var(--surface, #fff); overflow: hidden; transition: box-shadow .3s ease, border-color .3s ease; }
+details.thought:hover, details.thought[open] { box-shadow: var(--shadow, 0 10px 30px rgba(0,0,0,.08)); }
+.thought-summary { display: grid; grid-template-columns: 150px minmax(0,1fr) auto; gap: 28px; align-items: center; padding: 24px 28px; cursor: pointer; list-style: none; }
+.thought-summary::-webkit-details-marker { display: none; }
+.thought-summary:focus-visible { outline: 2px solid var(--green); outline-offset: -4px; border-radius: 22px; }
+.thought-summary .thought-meta { display: block; padding-top: 0; }
+.thought-head { display: block; }
+.thought-summary h2 { margin: 0 0 6px; font-size: clamp(22px,2.4vw,28px); }
+.thought-teaser { display: block; color: var(--muted); font-size: 15px; line-height: 1.6; }
+.thought-toggle { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); color: var(--green); transition: transform .3s ease, background .3s ease; }
+.thought-toggle svg { width: 18px; height: 18px; }
+details.thought:hover .thought-toggle { background: color-mix(in srgb, var(--green) 14%, transparent); }
+details.thought[open] .thought-toggle { transform: rotate(45deg); }
+details.thought[open] > .thought-summary { border-bottom: 1px solid var(--line); }
+details.thought > .thought-body { padding: 30px 28px 36px; margin-left: 178px; }
+details.thought[open] > .thought-body { animation: thought-open .45s ease both; }
+@keyframes thought-open { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.thought ~ .thoughts-empty { display: none; }
+@media (max-width: 1079px) { details.thought > .thought-body { margin-left: 0; } }
+@media (max-width: 759px) {
+  details.thought { border-radius: 18px; }
+  .thought-summary { grid-template-columns: minmax(0,1fr) auto; gap: 6px 14px; padding: 18px 18px; }
+  .thought-summary .thought-meta { grid-column: 1 / -1; margin-bottom: 0; }
+  .thought-toggle { width: 36px; height: 36px; }
+  details.thought > .thought-body { padding: 20px 18px 26px; }
+}
+@media (prefers-reduced-motion: reduce) { details.thought[open] > .thought-body { animation: none; } }
+@media print { details.thought > .thought-body { margin-left: 0; } }

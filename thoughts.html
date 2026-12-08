@@ -33,7 +33,7 @@
   <link rel="canonical" href="https://www.avadutala.com/thoughts.html">
   <link rel="icon" href="assets/favicon.svg?v=20261207-peak" type="image/svg+xml">
   <link rel="stylesheet" href="style.css?v=20261023-all-motion">
-  <link rel="stylesheet" href="thoughts.css?v=20261207-give">
+  <link rel="stylesheet" href="thoughts.css?v=20261207-cards">
   <script src="site.js?v=20261023-all-motion" defer></script>
   <link rel="stylesheet" href="modern.css?v=20261207-scenes">
   <script>try{var t=localStorage.getItem('va-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
@@ -63,56 +63,65 @@
     <p>A place for my ideas, questions, and the things I keep thinking about.</p>
   </section>
 
-  <section class="thoughts-list" aria-label="Entries, newest first">
+  <section class="thoughts-list" aria-label="Entries, newest first. Select a card to read it.">
 
     <!--
       HOW TO ADD AN ENTRY
-      Copy the block below, paste it directly under this comment (newest entry first),
-      remove the comment markers around it, and fill in your own words.
+      Each entry is a card that opens when clicked. Copy the block below, paste it directly
+      under this comment (newest entry first), remove the comment markers around it, and fill it in.
       - id: a short unique name with hyphens, so the entry can be linked as thoughts.html#that-name
       - datetime: the date as YEAR-MONTH-DAY
-      - Add as many <p> paragraphs as you like. <blockquote> is optional.
+      - thought-teaser: one line shown on the closed card
+      - Add as many <p> paragraphs and <h3> section headings as you like. <blockquote> is optional.
 
-    <article class="thought" id="my-entry-name">
-      <div class="thought-meta"><time datetime="2026-12-07">December 7, 2026</time><span class="thought-topic">Topic</span></div>
+    <details class="thought" id="my-entry-name">
+      <summary class="thought-summary">
+        <span class="thought-meta"><time datetime="2015-06-01">June 1, 2015</time><span class="thought-topic">Topic</span></span>
+        <span class="thought-head"><h2>Title of the entry</h2><span class="thought-teaser">One line that says what it is about.</span></span>
+        <span class="thought-toggle" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+      </summary>
       <div class="thought-body">
-        <h2>Title of the entry</h2>
         <p>First paragraph.</p>
-        <p>Second paragraph.</p>
         <blockquote>A line worth setting apart.</blockquote>
       </div>
-    </article>
+    </details>
     -->
 
-    <article class="thought" id="love-is-give-and-take">
-      <div class="thought-meta"><time datetime="2021-09-12">September 12, 2021</time><span class="thought-topic">Love</span></div>
+    <details class="thought" id="love-is-give-and-take">
+      <summary class="thought-summary">
+        <span class="thought-meta"><time datetime="2021-09-12">September 12, 2021</time><span class="thought-topic">Love</span></span>
+        <span class="thought-head"><h2>Love is give and take.</h2><span class="thought-teaser">Why I don’t believe in unconditional love, and what the people we have lost still give us.</span></span>
+        <span class="thought-toggle" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+      </summary>
       <div class="thought-body">
-        <h2>Love is give and take.</h2>
-        <p>I see loving a person as something that depends heavily on what you get in return from that person. It is a give-and-take game. We do not love only for the sake of love. We love because we get something out of it.</p>
-        <p>People talk about unconditional love. I really don’t believe in it.</p>
+        <p>I believe that love depends, far more than we like to admit, on what we receive in return. It is a game of give and take. We rarely love purely for the sake of loving. We love because the other person gives us something we value.</p>
+        <p>People speak of unconditional love. I have never been able to believe in it.</p>
         <h3>Even a dog’s love has a reason.</h3>
-        <p>A dog loves its owner because it knows the owner will feed it, and will take it outside for a walk after work. If you keep beating a dog and give it no hope, eventually it will bark at you. It will not love you.</p>
-        <p>And if it still loves you, that means there is a tiny amount of hope left in its mind that you will feed it at some later time.</p>
-        <h3>The same applies to us.</h3>
-        <p>If you love your wife or your husband, you are expecting something from them. Children love their parents because they need them, not because they love unconditionally.</p>
+        <p>A dog loves its owner because it knows who fills its bowl, and who will take it out for a walk at the end of the working day. Beat that dog day after day and leave it with no hope, and in time it will bark at you. Its love will be gone.</p>
+        <p>And if it loves you still, it is because some small hope remains that one day you will feed it again.</p>
+        <h3>The same is true of us.</h3>
+        <p>When you love your wife or your husband, you expect something from them in return. Children love their parents because they need them, not because their love is unconditional.</p>
         <h3>You take what you give.</h3>
         <figure class="wave-figure"><svg viewBox="0 0 560 330" role="img" aria-labelledby="give1-title give1-desc"><title id="give1-title">Two hands, giving and taking</title><desc id="give1-desc">Two open hands face each other. An arrow labelled Give curves from the left hand to the right hand, and an arrow labelled Take curves back from the right hand to the left. In the middle the sum is zero.</desc><g class="gt-left"><rect x="20" y="176" width="86" height="44" rx="12"/><path d="M100 180C130 178 150 184 176 194C194 201 214 200 228 190C234 186 240 192 236 198C222 218 194 226 168 220L100 216Z"/><path d="M126 182C130 162 160 158 170 176C172 182 164 186 158 182C150 176 140 176 134 184Z"/></g><g class="gt-right" transform="translate(560 0) scale(-1 1)"><rect x="20" y="176" width="86" height="44" rx="12"/><path d="M100 180C130 178 150 184 176 194C194 201 214 200 228 190C234 186 240 192 236 198C222 218 194 226 168 220L100 216Z"/><path d="M126 182C130 162 160 158 170 176C172 182 164 186 158 182C150 176 140 176 134 184Z"/></g><circle class="gt-orb gt-orb-left" cx="200" cy="166" r="13"/><circle class="gt-orb gt-orb-right" cx="360" cy="166" r="13"/><path class="gt-arc gt-arc-give" d="M206 144Q280 62 352 142"/><path class="gt-head gt-arc-give" d="M352 142l-15-3M352 142l-2-15"/><path class="gt-arc gt-arc-take" d="M352 246Q280 316 208 248"/><path class="gt-head gt-arc-take" d="M208 248l15 2M208 248l3 15"/><text class="wv-label" x="280" y="84" text-anchor="middle">Give</text><text class="wv-label" x="280" y="306" text-anchor="middle">Take</text><text class="wv-tag" x="280" y="204" text-anchor="middle">= 0</text></svg><figcaption>What goes out comes back. Giving and taking add up to zero.</figcaption></figure>
-        <p>This points again to the <a href="#happiness-is-a-sine-wave">zero-sum game of life</a>. When I say you cannot love somebody who is not giving something to you, I mean the same thing.</p>
-        <p>You love somebody because they are giving something to you. You hate somebody because they have taken something from you.</p>
+        <p>This brings me back to the <a href="#happiness-is-a-sine-wave">zero-sum game of life</a>. When I say that you cannot love someone who gives you nothing, this is what I mean.</p>
+        <p>We love a person because of what they give us. We hate a person because of what they have taken from us.</p>
         <figure class="wave-figure"><svg viewBox="0 0 560 250" role="img" aria-labelledby="give2-title give2-desc"><title id="give2-title">Given leads to love, taken leads to hate</title><desc id="give2-desc">A zero line with two bars. A bar rising above the line is what a person gives you, which leads to love. A bar falling below the line is what a person takes from you, which leads to hate.</desc><path class="wv-axis" d="M50 125H520"/><rect class="gt-bar-up" x="150" y="45" width="84" height="80" rx="8"/><rect class="gt-bar-down" x="326" y="125" width="84" height="80" rx="8"/><text class="wv-label" x="192" y="32" text-anchor="middle">What they give</text><text class="wv-tag gt-love" x="192" y="92" text-anchor="middle">Love</text><text class="wv-label" x="368" y="230" text-anchor="middle">What they take</text><text class="wv-tag gt-hate" x="368" y="172" text-anchor="middle">Hate</text><text class="wv-axis-label" x="520" y="116" text-anchor="end">Zero</text></svg><figcaption>Love sits above the line, hate below it.</figcaption></figure>
         <h3>What about the people who are gone?</h3>
-        <p>I remember a dialogue from Interstellar that asks why we love people who have died. They are dead, so we cannot get anything from them. So what are we expecting?</p>
-        <p>I think that is a wrong statement. For me, even a person who no longer exists physically can give you happiness. For that matter, even an imaginary person can. It is all in your mind.</p>
-        <blockquote>Whether someone gives to you physically or gives to you mentally is the same to me.</blockquote>
-        <p>Remembering my mother, who died, brings immense sadness, because she is not here with me now. At the same time it brings immense happiness, remembering what she gave me when she was alive.</p>
-        <p>She gave so much to me. So I feel more happy than sad, because of what she is worth to me.</p>
+        <p>There is a line in Interstellar that asks why we go on loving people who have died. They can no longer give us anything, so what could we still be hoping for? The film’s answer is that love transcends life and death.</p>
+        <p>I don’t agree. To me, that is not true. Love does not go beyond give and take, even here. A person who is no longer physically here can still give you happiness. So, for that matter, can a person who exists only in your imagination. It all happens in the mind.</p>
+        <blockquote>Whether someone gives to me in person or in memory, it is giving all the same.</blockquote>
+        <p>When I remember my mother, I feel a deep sadness that she is not here with me. But I feel an even deeper happiness when I remember everything she gave me while she was alive.</p>
+        <p>She gave me so much that it overshadows the sadness of her death, and the fact that she is no longer here. That is why, when I think of her, I am more happy than sad.</p>
       </div>
-    </article>
+    </details>
 
-    <article class="thought" id="happiness-is-a-sine-wave">
-      <div class="thought-meta"><time datetime="2013-08-17">August 17, 2013</time><span class="thought-topic">Happiness</span></div>
+    <details class="thought" id="happiness-is-a-sine-wave">
+      <summary class="thought-summary">
+        <span class="thought-meta"><time datetime="2013-08-17">August 17, 2013</time><span class="thought-topic">Happiness</span></span>
+        <span class="thought-head"><h2>Happiness is a sine wave.</h2><span class="thought-teaser">Life as a wave with time on the x-axis: whatever rises above the line comes back below it.</span></span>
+        <span class="thought-toggle" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+      </summary>
       <div class="thought-body">
-        <h2>Happiness is a sine wave.</h2>
         <p>I think about happiness the way I would think about a signal. Put time on the x-axis. Everything above the line is happiness. Everything below it is sadness. Life, as I see it, is a sine wave drawn across that line.</p>
         <figure class="wave-figure"><svg viewBox="0 0 560 300" role="img" aria-labelledby="wave1-title wave1-desc"><title id="wave1-title">Happiness as a sine wave over time</title><desc id="wave1-desc">A sine wave drawn along a time axis. The part above the axis is happiness and the part below is sadness. The two areas are equal, like a fully reversed cycle with R equal to minus one.</desc><path class="wv-up" d="M50.0 150.0 L55.0 138.0 L60.0 126.2 L65.0 114.8 L70.0 104.0 L75.0 94.0 L80.0 84.9 L85.0 77.0 L90.0 70.3 L95.0 65.0 L100.0 61.1 L105.0 58.8 L110.0 58.0 L115.0 58.8 L120.0 61.1 L125.0 65.0 L130.0 70.3 L135.0 77.0 L140.0 84.9 L145.0 94.0 L150.0 104.0 L155.0 114.8 L160.0 126.2 L165.0 138.0 L170.0 150.0ZM290.0 150.0 L295.0 138.0 L300.0 126.2 L305.0 114.8 L310.0 104.0 L315.0 94.0 L320.0 84.9 L325.0 77.0 L330.0 70.3 L335.0 65.0 L340.0 61.1 L345.0 58.8 L350.0 58.0 L355.0 58.8 L360.0 61.1 L365.0 65.0 L370.0 70.3 L375.0 77.0 L380.0 84.9 L385.0 94.0 L390.0 104.0 L395.0 114.8 L400.0 126.2 L405.0 138.0 L410.0 150.0Z"/><path class="wv-down" d="M170.0 150.0 L175.0 162.0 L180.0 173.8 L185.0 185.2 L190.0 196.0 L195.0 206.0 L200.0 215.1 L205.0 223.0 L210.0 229.7 L215.0 235.0 L220.0 238.9 L225.0 241.2 L230.0 242.0 L235.0 241.2 L240.0 238.9 L245.0 235.0 L250.0 229.7 L255.0 223.0 L260.0 215.1 L265.0 206.0 L270.0 196.0 L275.0 185.2 L280.0 173.8 L285.0 162.0 L290.0 150.0ZM410.0 150.0 L415.0 162.0 L420.0 173.8 L425.0 185.2 L430.0 196.0 L435.0 206.0 L440.0 215.1 L445.0 223.0 L450.0 229.7 L455.0 235.0 L460.0 238.9 L465.0 241.2 L470.0 242.0 L475.0 241.2 L480.0 238.9 L485.0 235.0 L490.0 229.7 L495.0 223.0 L500.0 215.1 L505.0 206.0 L510.0 196.0 L515.0 185.2 L520.0 173.8 L525.0 162.0 L530.0 150.0Z"/><path class="wv-axis" d="M50 28V272M50 150H540"/><path class="wv-axis" d="M45 36l5-9 5 9M532 145l9 5-9 5"/><path class="wv-line wv-draw" pathLength="1" d="M50.0 150.0 L55.0 138.0 L60.0 126.2 L65.0 114.8 L70.0 104.0 L75.0 94.0 L80.0 84.9 L85.0 77.0 L90.0 70.3 L95.0 65.0 L100.0 61.1 L105.0 58.8 L110.0 58.0 L115.0 58.8 L120.0 61.1 L125.0 65.0 L130.0 70.3 L135.0 77.0 L140.0 84.9 L145.0 94.0 L150.0 104.0 L155.0 114.8 L160.0 126.2 L165.0 138.0 L170.0 150.0 L175.0 162.0 L180.0 173.8 L185.0 185.2 L190.0 196.0 L195.0 206.0 L200.0 215.1 L205.0 223.0 L210.0 229.7 L215.0 235.0 L220.0 238.9 L225.0 241.2 L230.0 242.0 L235.0 241.2 L240.0 238.9 L245.0 235.0 L250.0 229.7 L255.0 223.0 L260.0 215.1 L265.0 206.0 L270.0 196.0 L275.0 185.2 L280.0 173.8 L285.0 162.0 L290.0 150.0 L295.0 138.0 L300.0 126.2 L305.0 114.8 L310.0 104.0 L315.0 94.0 L320.0 84.9 L325.0 77.0 L330.0 70.3 L335.0 65.0 L340.0 61.1 L345.0 58.8 L350.0 58.0 L355.0 58.8 L360.0 61.1 L365.0 65.0 L370.0 70.3 L375.0 77.0 L380.0 84.9 L385.0 94.0 L390.0 104.0 L395.0 114.8 L400.0 126.2 L405.0 138.0 L410.0 150.0 L415.0 162.0 L420.0 173.8 L425.0 185.2 L430.0 196.0 L435.0 206.0 L440.0 215.1 L445.0 223.0 L450.0 229.7 L455.0 235.0 L460.0 238.9 L465.0 241.2 L470.0 242.0 L475.0 241.2 L480.0 238.9 L485.0 235.0 L490.0 229.7 L495.0 223.0 L500.0 215.1 L505.0 206.0 L510.0 196.0 L515.0 185.2 L520.0 173.8 L525.0 162.0 L530.0 150.0"/><circle class="wv-dot-up" cx="110" cy="58" r="5"/><circle class="wv-dot-down" cx="230" cy="242" r="5"/><text class="wv-label" x="122" y="46">The high</text><text class="wv-label" x="242" y="264">The hangover</text><text class="wv-axis-label" x="60" y="24">Happiness (+)</text><text class="wv-axis-label" x="60" y="290">Sadness (−)</text><text class="wv-axis-label" x="540" y="138" text-anchor="end">Time</text><text class="wv-tag" x="528" y="46" text-anchor="end">R = −1</text></svg><figcaption>What goes above the line comes back below it. The two shaded areas are equal.</figcaption></figure>
         <p>In fatigue analysis we describe a load cycle by its stress ratio, R: the lowest point of the cycle divided by the highest. When R = −1, the cycle is fully reversed. Whatever it reaches on the positive side, it reaches the same on the negative side, and the average is zero.</p>
@@ -133,7 +142,7 @@
         <p>Lord Krishna says the same thing in the Bhagavad Gita. The one he holds dear is the one who meets happiness and sadness with the same mind, and who feels heat and cold as the same.</p>
         <blockquote>The goal is not a higher peak. It is a smaller amplitude.</blockquote>
       </div>
-    </article>
+    </details>
 
     <p class="thoughts-empty">The first entry is on its way.</p>
   </section>
@@ -142,5 +151,17 @@
   <div class="footer-inner"><div><a class="footer-brand" href="index.html">Vidya’s notebook<span class="accent-dot">.</span></a><p>Engineering, music, and a life of curiosity.</p></div><div class="footer-links"><a href="interests.html">Life beyond work</a><a href="contact.html">Say hello <svg class="icon " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a><a href="#top">Back to top ↑</a></div></div>
   <div class="footer-bottom"><span>© <span data-year>2026</span> Vidya Sagar Avadutala</span><span>From Phoenix, with curiosity.</span></div>
 </footer>
+<script>
+/* Open the card named in the address (thoughts.html#entry-name) and links that point to a card. */
+(function () {
+  function openFromHash() {
+    var id = decodeURIComponent(location.hash.slice(1));
+    var card = id && document.getElementById(id);
+    if (card && card.tagName === 'DETAILS') { card.open = true; card.scrollIntoView(); }
+  }
+  window.addEventListener('hashchange', openFromHash);
+  openFromHash();
+}());
+</script>
 </body>
 </html>
