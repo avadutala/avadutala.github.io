@@ -115,3 +115,23 @@ details.thought[open] > .thought-body { animation: thought-open .45s ease both; 
 .pr-fog { fill: var(--terracotta); opacity: .14; }
 .pr-note { fill: var(--terracotta); font: 600 15px/1 var(--sans, system-ui, sans-serif); }
 @media (max-width: 759px) { .pr-note { font-size: 19px; } }
+
+/* A series: one card that holds several entries */
+details.series > .thought-body { max-width: none; margin-left: 0; padding: 30px 28px 32px; }
+.series-intro { max-width: 720px; }
+.series-intro p { margin: 0 0 14px; }
+.sin-list { display: grid; gap: 12px; margin-top: 26px; }
+.series details.thought { background: var(--paper, transparent); border-radius: 18px; }
+.series details.thought > .thought-body { margin-left: 0; }
+.sin-slot { display: grid; grid-template-columns: 56px minmax(0,1fr) auto; align-items: center; gap: 12px; padding: 16px 22px; border: 1px dashed var(--line); border-radius: 18px; color: var(--muted); }
+.sin-no { color: var(--green); font-weight: 650; font-size: 12px; letter-spacing: .12em; }
+.sin-name { color: var(--ink); font: 600 19px/1.3 var(--sans, system-ui, sans-serif); }
+.sin-state { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+@media (max-width: 759px) {
+  details.series > .thought-body { padding: 20px 14px 22px; }
+  .sin-slot { padding: 14px 16px; grid-template-columns: 40px minmax(0,1fr) auto; }
+}
+
+/* a nested card keeps its own plus/cross, whatever the series around it is doing */
+details.series details.thought:not([open]) > .thought-summary .thought-toggle { transform: none; }
+details.series details.thought[open] > .thought-summary .thought-toggle { transform: rotate(45deg); }
