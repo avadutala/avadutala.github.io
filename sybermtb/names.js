@@ -5,12 +5,14 @@ const GRID=.02, areaCache=new Map(), CACHE_MS=24*60*60*1000;
 const OSM=['https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter'];
 const USGS='https://partnerships.nationalmap.gov/arcgis/rest/services/USGSTrails/MapServer/0';
 const CENSUS='https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/';
+const NPS='https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails_Geographic/MapServer/0';
+const BLM='https://gis.blm.gov/natl/rest/services/recreation/BLM_Natl_Recreation/MapServer/7';
 const USFS='https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublishWithDataStatus_01/MapServer/0';
 const PEORIA='https://gis.peoriaaz.gov/arcgis/rest/services/CD/PublicTrails/FeatureServer/3';
 const COUNTY='https://services3.arcgis.com/0OPQIK59PJJqLK0A/ArcGIS/rest/services/Trails_Final/FeatureServer/0';
 const PHOENIX='https://maps.phoenix.gov/pub/rest/services/Public/Trails_PRD/MapServer/0';
 const PARKS='https://services.arcgis.com/ykpntM6e3tHvzKRJ/ArcGIS/rest/services/PRKs_Recreation/FeatureServer/3';
-export const NAMING_VERSION=4;
+export const NAMING_VERSION=5;
 export const cleanName=(v,n=160)=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,n):'';
 const useful=s=>!!s&&!/^(?:unknown|unnamed|n\/a|none|null|no name|trail|path|track|not named)$/i.test(s);
 export function usefulGarminName(name){
@@ -83,7 +85,7 @@ export function decodeOSM(body,parser=globalThis.DOMParser){
 export async function fetchTrailWays(bounds,fetcher=fetch){
  if(!bounds)throw Error('GPS area unavailable or too large for automatic trail lookup.');
  // POST avoids query-string truncation/rewrites, and explicit JSON is requested.
- const b=bounds.join(','),query='[out:json][timeout:25];(way["highway"~"^(path|track|cycleway|bridleway|footway)$"]["name"]('+b+');relation["route"~"^(mtb|bicycle|hiking)$"]["name"]('+b+');way["leisure"~"^(park|nature_reserve)$"]["name"]('+b+');way["boundary"="protected_area"]["name"]('+b+');relation["leisure"~"^(park|nature_reserve)$"]["name"]('+b+');relation["boundary"="protected_area"]["name"]('+b+');node["place"~"^(city|town|village|suburb|hamlet)$"]["name"]('+b+'););out geom;';
+ const b=bounds.join(','),query='[out:json][timeout:25];(way["highway"~"^(path|track|cycleway|bridleway|footway)$"]["name"]('+b+');way["highway"~"^(path|track|cycleway|bridleway|footway)$"]["official_name"]('+b+');way["highway"~"^(path|track|cycleway|bridleway|footway)$"]["alt_name"]('+b+');relation["route"~"^(mtb|bicycle|hiking)$"]["name"]('+b+');way["leisure"~"^(park|nature_reserve)$"]["name"]('+b+');way["boundary"="protected_area"]["name"]('+b+');relation["leisure"~"^(park|nature_reserve)$"]["name"]('+b+');relation["boundary"="protected_area"]["name"]('+b+');node["place"~"^(city|town|village|suburb|hamlet)$"]["name"]('+b+'););out geom;';
  let last;
  for(const endpoint of OSM){
   try{
@@ -129,7 +131,9 @@ const censusLayers=[
 ];
 const nationalLayers=[
  {url:USGS,label:'USGS National Map trails',fields:['name','namealternate'],name:'name',alt:'namealternate',where:"trailtype = 'Terra Trail' AND (name IS NOT NULL OR namealternate IS NOT NULL)"},
- {url:USFS,label:'USDA Forest Service trails',fields:['TRAIL_NAME'],name:'TRAIL_NAME',where:'TRAIL_NAME IS NOT NULL'}
+ {url:USFS,label:'USDA Forest Service trails',fields:['TRAIL_NAME'],name:'TRAIL_NAME',where:'TRAIL_NAME IS NOT NULL'},
+ {url:NPS,label:'National Park Service public trails',fields:['TRLNAME','TRLALTNAME','UNITNAME'],name:'TRLNAME',alt:'TRLALTNAME',park:'UNITNAME',where:'TRLNAME IS NOT NULL OR TRLALTNAME IS NOT NULL'},
+ {url:BLM,label:'BLM publicly managed trails',fields:['ROUTE_PRMRY_NM'],name:'ROUTE_PRMRY_NM',where:'ROUTE_PRMRY_NM IS NOT NULL'}
 ];
 const layers=[
  {url:PEORIA,label:'County Trail System (City of Peoria GIS)',fields:['TrailName','ParkName'],name:'TrailName',park:'ParkName'},
@@ -141,7 +145,7 @@ const normalize=s=>s.toLowerCase().replace(/\btrail\b/g,'').replace(/[^a-z0-9]/g
 function osmCatalog(elements){
  const trails=[],areas=[],places=[];
  for(const e of elements){
-  const name=cleanName(e.tags?.name);if(!useful(name))continue;
+  const name=cleanName(e.tags?.name||e.tags?.official_name||e.tags?.alt_name?.split(';')[0]);if(!useful(name))continue;
   if(e.type==='node'&&e.tags?.place&&valid(e)){places.push({name,lat:e.lat,lon:e.lon,kind:e.tags.place,source:'OpenStreetMap'});continue;}
   const isArea=e.tags?.boundary==='protected_area'||['park','nature_reserve'].includes(e.tags?.leisure);
   if(isArea){
@@ -149,7 +153,7 @@ function osmCatalog(elements){
    rings=rings.filter(a=>a?.length>=4&&valid(a[0])&&valid(a.at(-1))&&Math.hypot(a[0].lat-a.at(-1).lat,a[0].lon-a.at(-1).lon)<.00002);
    if(rings.length)areas.push({name,rings,source:'OpenStreetMap'});continue;
   }
-  if(e.type==='way'&&e.geometry?.length>1)trails.push({...e,source:'OpenStreetMap'});
+  if(e.type==='way'&&e.geometry?.length>1)trails.push({...e,tags:{...e.tags,name},source:'OpenStreetMap'});
   if(e.type==='relation'&&e.tags?.route)for(const m of e.members||[])if(m.type==='way'&&m.geometry?.length>1)trails.push({tags:{name},geometry:m.geometry,source:'OpenStreetMap route relation',relation:true});
  }
  return {trails,areas,places,source:'OpenStreetMap'};
@@ -207,7 +211,7 @@ export function matchTrailNames(r,ways){
   const v=votes.get(s.norm)||{key:s.norm,name:s.name,metres:0,source:s.source,park:s.location};v.metres+=dd;votes.set(s.norm,v);
   if(s.location)parks.set(s.location,(parks.get(s.location)||0)+dd);
  }
- const rideDistance=Math.max(total,r.points.at(-1)?.d||0),names=[...votes.values()].filter(x=>x.metres>=150).sort((a,b)=>b.metres-a.metres).slice(0,20).map(x=>({...x,share:x.metres/Math.max(1,rideDistance)}));
+ const rideDistance=Math.max(total,r.points.at(-1)?.d||0),names=[...votes.values()].filter(x=>x.metres>=70).sort((a,b)=>b.metres-a.metres).slice(0,20).map(x=>({...x,share:x.metres/Math.max(1,rideDistance)}));
  const namesKeys=new Set(names.map(x=>x.key)),segments=runs.filter(x=>namesKeys.has(x.key));
  const coverage=rideDistance?names.reduce((n,x)=>n+x.metres,0)/rideDistance:0;
  const selected=names.filter(x=>x.metres>=300&&x.share>=.08).slice(0,3);
@@ -217,12 +221,38 @@ export function matchTrailNames(r,ways){
  const title=coverage>=.30&&selectedCoverage>=.28?cleanName((location?location+' — ':'')+selected.map(x=>x.name).join(' + '),160):null;
  return {names,segments,coverage,title,location,source:names[0]?.source||'OpenStreetMap',checked:Date.now(),version:NAMING_VERSION};
 }
+export function fuseMatches(r,candidates){
+ const ordered=candidates.filter(x=>x?.names?.length&&x?.segments?.length).sort((a,b)=>b.coverage-a.coverage);
+ if(!ordered.length)return null;
+ const edges=new Array(r.points.length).fill(null),meta=new Map();
+ for(const m of ordered){
+  const lookup=new Map(m.names.map(n=>[n.key,n]));
+  for(const seg of m.segments){
+   const n=lookup.get(seg.key);if(!n)continue;
+   if(!meta.has(n.key))meta.set(n.key,n);
+   for(let j=seg.start+1;j<=seg.end&&j<edges.length;j++)if(!edges[j])edges[j]=n.key;
+  }
+ }
+ const amounts=new Map(),segments=[];
+ for(let j=1;j<edges.length;j++){
+  const key=edges[j];if(!key)continue;
+  const d=r.points[j].d-r.points[j-1].d;if(!Number.isFinite(d)||d<0)continue;
+  amounts.set(key,(amounts.get(key)||0)+d);
+  if(segments.at(-1)?.key===key&&segments.at(-1).end===j-1)segments.at(-1).end=j;
+  else segments.push({key,start:j-1,end:j});
+ }
+ const distance=Math.max(1,r.points.at(-1).d),names=[...amounts].filter(([,m])=>m>=70).sort((a,b)=>b[1]-a[1]).slice(0,20).map(([key,metres])=>({...meta.get(key),metres,share:metres/distance}));
+ const validKeys=new Set(names.map(n=>n.key)),coverage=names.reduce((n,x)=>n+x.share,0),selected=names.filter(n=>n.metres>=300&&n.share>=.08).slice(0,3);
+ const location=ordered.find(x=>x.location)?.location||null;
+ const title=coverage>=.30&&selected.reduce((n,x)=>n+x.share,0)>=.28?cleanName((location?location+' — ':'')+selected.map(n=>n.name).join(' + ')):null;
+ return {...ordered[0],names,segments:segments.filter(x=>validKeys.has(x.key)),coverage,title,location,source:names[0]?.source||null,checked:Date.now(),version:NAMING_VERSION};
+}
 export async function identifyRide(r,fetcher=fetch,notify=()=>{}){
  const bounds=trailBounds(r);if(!bounds)throw Error('Not enough GPS for automatic trail lookup.');
  const areas=lookupAreas(r,bounds);
- let best=null,place=null,success=0,errors=[],combined=[];
+ let best=null,place=null,success=0,errors=[],combined=[],candidates=[];
  const absorb=cat=>{
-  const candidate=matchTrailNames(r,cat.trails);
+  const candidate=matchTrailNames(r,cat.trails);if(candidate.names.length)candidates.push(candidate);
   if(candidate.names.length&&(!best||candidate.coverage>best.coverage+.03))best=candidate;
   combined.push(...cat.trails);
   const loc=locationMatch(r,cat);
@@ -245,20 +275,24 @@ export async function identifyRide(r,fetcher=fetch,notify=()=>{}){
   notify('Checking official Arizona trail maps…');
   for(const config of layers){
    await loadLayer(config,local,true);
-   if(best?.coverage>=.55&&best.title&&best.location)break;
+   if(best?.coverage>=.94&&best.title&&best.location)break;
   }
  }
- if(!best||best.coverage<.70||!best.title){
+ if(!best||best.coverage<.94||!best.title){
   notify('Checking USGS nationwide trail maps…');
   await loadLayer(nationalLayers[0],areas);
  }
- if(!best||best.coverage<.55||!best.title){
+ if(!best||best.coverage<.92||!best.title){
   notify('Checking USDA Forest Service trails…');
   await loadLayer(nationalLayers[1],areas);
  }
+ if(!best||best.coverage<.92){
+  notify('Checking National Park Service and BLM trail maps…');
+  await Promise.all([loadLayer(nationalLayers[2],areas),loadLayer(nationalLayers[3],areas)]);
+ }
  // Even a good official trail match can lack a place name. OSM contributes
  // independent named trail paths, park boundaries and nearby towns nationwide.
- if(!best||best.coverage<.70||!best.title||(!best.location&&!place)){
+ if(!best||best.coverage<.94||!best.title||(!best.location&&!place)){
   notify('Checking OpenStreetMap trails and locations…');
   const catalog={trails:[],areas:[],places:[]};
   for(const b of areas){
@@ -284,12 +318,14 @@ export async function identifyRide(r,fetcher=fetch,notify=()=>{}){
   const merged=matchTrailNames(r,combined);
   if(merged.names.length&&(!best||merged.coverage>best.coverage+.05))best=merged;
  }
+ const fused=fuseMatches(r,candidates);
+ if(fused&&(!best||fused.coverage>best.coverage+.015))best=fused;
  if(!success)throw Error('No map service responded. Your original Garmin or date title is retained; try again later.');
  best??={names:[],segments:[],coverage:0,title:null,location:null,source:null,version:NAMING_VERSION,checked:Date.now()};
  if(!best.location&&place){best.location=place.name;best.locationSource=place.source;best.locationKind=place.kind;}
  if(best.location&&best.title&&!best.title.startsWith(best.location))best.title=cleanName(best.location+' — '+best.title);
  if(best.location&&!best.locationSource)best.locationSource=best.source;
- best.retryable=errors.length>0&&!best.title;best.partial=best.retryable||areas.length>=24;
+ best.retryable=errors.length>0&&best.coverage<.90;best.partial=best.retryable||areas.length>=24;
  best.warning=best.partial?'Some map coverage may be incomplete; retry to improve detection.':'';
  return best;
 }
@@ -301,7 +337,7 @@ const palette=['#baf86b','#53cbff','#f8ae56','#dd8aff','#ff718c','#4be0c0','#ffe
 function colorHash(s){let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return h>>>0;}
 export function routeColors(r){
  const match=r.trailMatch,colors=new Map(),legend=[],used=new Set(),edges=new Uint8Array(r.points.length);
- if(match?.version!==NAMING_VERSION||!Array.isArray(match.segments))return {edges,legend,colors,coverage:0};
+ if(![4,NAMING_VERSION].includes(match?.version)||!Array.isArray(match.segments))return {edges,legend,colors,coverage:0};
  const names=(match.names||[]).filter(x=>x.key&&useful(x.name)).slice(0,palette.length).sort((a,b)=>a.key.localeCompare(b.key));
  for(const n of names){
   let i=colorHash(n.key)%palette.length;while(used.has(i))i=(i+1)%palette.length;used.add(i);

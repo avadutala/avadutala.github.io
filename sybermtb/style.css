@@ -53,3 +53,50 @@ main h1{overflow-wrap:anywhere}
  .inline-replay .replay-head button{min-height:44px;padding:8px 10px}
  .route-legend-item{min-height:32px}
 }
+
+/* Trail Intelligence dashboard and interactive map controls. */
+.ride-selector{display:flex;align-items:center;gap:10px;margin:0 0 18px}
+.ride-selector label{font-size:12px;color:var(--muted);white-space:nowrap}
+.ride-selector select{min-width:0;flex:1}
+.replay-map canvas{touch-action:none;cursor:grab}
+.replay-map canvas:active{cursor:grabbing}
+.map-zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:5px}
+.map-zoom .btn{min-height:40px;min-width:40px;border:1px solid #688070;background:#17251de8;padding:7px;font-size:21px;box-shadow:0 2px 7px #0005}
+.map-zoom .map-fit{font-size:12px}
+.map-tools{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 0;font-size:12px;color:var(--muted)}
+.map-tools a{color:var(--accent)}
+.replay-head select{min-width:135px;max-width:46%;min-height:42px;font-size:13px}
+.profile-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:10px 0}
+.profile-pair canvas{width:100%;height:100px;min-height:100px;max-height:100px;border-radius:8px;cursor:crosshair}
+.replay-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}
+.trail-performance-list{display:grid;gap:9px}
+.trail-performance,.trail-group,.history-attempt{border:1px solid var(--border);background:var(--card,#1b2a22);color:var(--text,#f1f7ef);width:100%;text-align:left;border-radius:13px;padding:14px;font:inherit;cursor:pointer}
+.trail-performance:hover,.trail-group:hover,.history-attempt:hover{border-color:#83b557}
+.trail-performance-title{display:flex;align-items:center;gap:8px;margin-bottom:11px}
+.trail-performance-title strong{flex:1;overflow-wrap:anywhere}
+.trail-performance-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.trail-performance-grid small{display:block;color:var(--muted);font-size:11px;margin-bottom:4px}
+.trail-performance-grid b{font-size:13px;white-space:nowrap}
+.trail-group,.history-attempt{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:7px 0}
+.trail-group>div:first-child,.history-attempt>div:first-child{min-width:0;overflow-wrap:anywhere}
+.trail-group .right,.history-attempt .right{flex:0 0 auto}
+#historyMap{height:clamp(300px,46vw,540px)}
+#mobileNav button{min-width:0;padding-left:2px;padding-right:2px}
+@media(max-width:620px){
+ .ride-selector{margin-bottom:12px;align-items:flex-start;flex-direction:column;gap:4px}
+ .ride-selector select{width:100%;max-width:100%}
+ .replay-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .profile-pair{grid-template-columns:1fr}
+ .trail-performance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .trail-performance-grid b{font-size:14px}
+ .map-zoom .btn{min-width:44px;min-height:44px}
+ .map-tools{font-size:11px;gap:6px}
+ #historyMap{height:300px}
+ #mobileNav button{font-size:10px}
+}
+.rider-panel{margin-top:15px;padding:12px;border:1px solid var(--border);background:#172a22;border-radius:14px;overflow:hidden}
+.rider-panel h3{margin:0;font-size:15px}
+#riderCanvas{width:100%;height:clamp(165px,35vw,242px);display:block;border-radius:10px;margin-top:8px}
+.rider-caption{display:flex;justify-content:space-between;gap:7px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:7px}
+.hr-legend{display:flex;flex-wrap:wrap;gap:7px 12px;color:var(--muted);font-size:11px;margin-top:9px;align-items:center}
+.hr-legend i{display:inline-block;width:8px;height:8px;border-radius:50%}

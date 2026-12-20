@@ -1,5 +1,5 @@
 // Replay recorded GPS and timestamps. No map requests until the rider opts in.
-import {routeColors,strokeRoute,colorForEdge,nameForEdge} from './names.js?v=062';
+import {routeColors,strokeRoute,colorForEdge,nameForEdge} from './names.js?v=070';
 const ok=Number.isFinite;
 export const gpsPoint=p=>ok(p.lat)&&ok(p.lon)&&Math.abs(p.lat)<=85&&Math.abs(p.lon)<=180;
 export function mercator(p){let lat=p.lat*Math.PI/180;return [(p.lon+180)/360,(1-Math.asinh(Math.tan(lat))/Math.PI)/2];}
@@ -14,7 +14,7 @@ export function replayAt(p,t){
  const a=p[lo],b=p[lo+1],gap=b&&(b.t-a.t>30||b.recordIndex!==a.recordIndex+1);
  const f=b&&!gap&&b.t>a.t?Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t))):0;
  const mix=k=>ok(a[k])&&b&&ok(b[k])&&!gap?a[k]+f*(b[k]-a[k]):(gap&&t>a.t?null:ok(a[k])?a[k]:null);
- return {index:lo,mx:a.mx+(b?f*(b.mx-a.mx):0),my:a.my+(b?f*(b.my-a.my):0),alt:mix('alt'),speed:mix('speed'),hr:mix('hr'),d:mix('d'),gap:!!(gap&&t>a.t&&t<b.t)};
+ return {index:lo,mx:a.mx+(b?f*(b.mx-a.mx):0),my:a.my+(b?f*(b.my-a.my):0),alt:mix('alt'),speed:mix('speed'),cadence:mix('cadence'),hr:mix('hr'),d:mix('d'),gap:!!(gap&&t>a.t&&t<b.t)};
 }
 const clamp=(x,l,h)=>Math.min(h,Math.max(l,x));
 export function replayView(p,w,h){
@@ -23,44 +23,144 @@ export function replayView(p,w,h){
  world=Math.max(world,1);let cx=(x0+x1)/2,cy=(y0+y1)/2;
  return {world,cx,cy,map:(x,y)=>[(x-cx)*world+w/2,(y-cy)*world+h/2]};
 }
+const MAP_LAYERS={topo:{path:'USGSTopo',name:'USGS Topo · The National Map'},satellite:{path:'USGSImageryOnly',name:'USGS / USDA aerial imagery'}};
+function viewport(p,w,h,camera){
+ const fit=replayView(p,w,h),world=camera?.world||fit.world,cx=camera?.cx??fit.cx,cy=camera?.cy??fit.cy;
+ return {w,h,world,cx,cy,map:(x,y)=>[(x-cx)*world+w/2,(y-cy)*world+h/2]};
+}
+export function changeZoom(v,factor,x=v.w/2,y=v.h/2){
+ const world=clamp(v.world*factor,256,256*2**20);
+ return {world,cx:v.cx+(x-v.w/2)*(1/v.world-1/world),cy:clamp(v.cy+(y-v.h/2)*(1/v.world-1/world),0,1)};
+}
+function panView(v,dx,dy){return {world:v.world,cx:v.cx-dx/v.world,cy:clamp(v.cy-dy/v.world,0,1)};}
+function worldCenter(v){return [(Math.atan(Math.sinh(Math.PI*(1-2*v.cy)))*180/Math.PI),((v.cx*360)%360+360)%360-180];}
+function googleURL(v){const [lat,lon]=worldCenter(v);return 'https://www.google.com/maps/@?api=1&map_action=map&center='+encodeURIComponent(lat.toFixed(5)+','+lon.toFixed(5))+'&zoom='+clamp(Math.round(Math.log2(v.world/256)),2,20)+'&basemap=satellite';}
+function mapTiles(redraw){
+ const cache=new Map();
+ return (c,w,h,v,layer,status)=>{
+  const opt=MAP_LAYERS[layer];if(!opt){if(status)status.textContent='GPS trace · offline map';return;}
+  const z=clamp(Math.round(Math.log2(v.world/256)),0,16),n=2**z,size=v.world/n;
+  const x0=Math.floor((v.cx-w/2/v.world)*n),x1=Math.floor((v.cx+w/2/v.world)*n),y0=Math.max(0,Math.floor((v.cy-h/2/v.world)*n)),y1=Math.min(n-1,Math.floor((v.cy+h/2/v.world)*n));
+  if((x1-x0+1)*(y1-y0+1)>36)return;
+  let pending=0,loaded=0,missing=0;
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
+   const wx=((x%n)+n)%n,tile=z+'/'+y+'/'+wx,key=layer+'/'+tile;let im=cache.get(key);
+   if(!im){im=new Image();im.referrerPolicy='no-referrer';cache.set(key,im);im.onload=redraw;im.onerror=redraw;im.src='https://basemap.nationalmap.gov/arcgis/rest/services/'+opt.path+'/MapServer/tile/'+tile;}
+   else{cache.delete(key);cache.set(key,im);}
+   const [px,py]=v.map(x/n,y/n);
+   if(im.complete&&im.naturalWidth){c.drawImage(im,px,py,size+.5,size+.5);loaded++;}else if(!im.complete)pending++;else missing++;
+  }
+  while(cache.size>100)cache.delete(cache.keys().next().value);
+  if(status)status.textContent=opt.name+(pending?' · loading…':missing?' · some tiles unavailable':'')+(!loaded&&!pending?' · route still visible':'');
+ };
+}
+function mapGestures(el,getView,setCamera,tap){
+ if(!el?.addEventListener)return ()=>{};
+ const active=new Map();let moved=false,down=null;const coords=e=>{const b=el.getBoundingClientRect();return {x:e.clientX-b.left,y:e.clientY-b.top};};
+ const downFn=e=>{if(e.button!==undefined&&e.button!==0)return;el.setPointerCapture?.(e.pointerId);const q=coords(e);active.set(e.pointerId,q);if(active.size===1){down=q;moved=false;}else moved=true;};
+ const moveFn=e=>{
+  const prev=active.get(e.pointerId);if(!prev)return;
+  const q=coords(e),v=getView();if(!v)return;
+  if(active.size>=2){
+   const other=[...active].find(([k])=>k!==e.pointerId)?.[1];if(other){const old=Math.hypot(prev.x-other.x,prev.y-other.y),next=Math.hypot(q.x-other.x,q.y-other.y),mid={x:(q.x+other.x)/2,y:(q.y+other.y)/2};if(old>8&&next>8){const z=changeZoom(v,next/old,mid.x,mid.y);setCamera(panView({...v,...z},(q.x-prev.x)/2,(q.y-prev.y)/2));}moved=true;}
+  }else if(down&&Math.hypot(q.x-down.x,q.y-down.y)>4||moved){moved=true;setCamera(panView(v,q.x-prev.x,q.y-prev.y));}
+  active.set(e.pointerId,q);
+ };
+ const upFn=e=>{if(!moved&&active.size===1&&e.type==='pointerup')tap?.(coords(e));active.delete(e.pointerId);};
+ const wheel=e=>{e.preventDefault();const v=getView();if(v){const {x,y}=coords(e);setCamera(changeZoom(v,Math.exp(-clamp(e.deltaY,-150,150)*.004),x,y));}};
+ for(const [name,fn] of [['pointerdown',downFn],['pointermove',moveFn],['pointerup',upFn],['pointercancel',upFn],['wheel',wheel]])el.addEventListener(name,fn,{passive:false});
+ return ()=>{for(const [name,fn] of [['pointerdown',downFn],['pointermove',moveFn],['pointerup',upFn],['pointercancel',upFn],['wheel',wheel]])el.removeEventListener(name,fn);};
+}
+function gradeAt(p,i){
+ let a=i,b=i;while(a>0&&p[i].d-p[a].d<25&&p[a].t-p[a-1].t<=30&&p[a].recordIndex===p[a-1].recordIndex+1)a--;
+ while(b<p.length-1&&p[b].d-p[i].d<25&&p[b+1].t-p[b].t<=30&&p[b+1].recordIndex===p[b].recordIndex+1)b++;
+ const d=p[b].d-p[a].d;return d>=20&&ok(p[a].alt)&&ok(p[b].alt)?100*(p[b].alt-p[a].alt)/d:null;
+}
+// Illustrative rider driven by recorded values, never an inferred accelerometer trace.
+export function riderState(s,grade){
+ const speed=ok(s.speed)&&!s.gap?Math.max(0,s.speed):null,hr=ok(s.hr)&&s.hr>=30&&s.hr<=240&&!s.gap?s.hr:null;
+ const inclination=ok(grade)&&!s.gap?clamp(grade,-40,40):null,recorded=ok(s.cadence)&&s.cadence>=0&&s.cadence<=220&&!s.gap;
+ const cadence=recorded?s.cadence:null;
+ const pedal=speed===null||speed<.35?0:recorded?cadence:(inclination!==null&&inclination<-3?0:clamp(speed*14,15,85));
+ const heartColor=hr===null?'#87978f':hr<100?'#65c9f7':hr<130?'#baf86b':hr<160?'#ffc268':'#ff728b';
+ return {speed,hr,inclination,cadence,pedal,heartColor,recorded,coasting:speed!==null&&speed>.5&&pedal===0};
+}
+function drawRider(c,w,h,p,s,g,phase,format){
+ const state=riderState(s,g),cx=w*.50,ground=h*.74,angle=-Math.atan((state.inclination??0)/100),scale=Math.min(w/308,h/205,1.45),span=Math.max(55,w*.24);
+ c.fillStyle='#152a29';c.fillRect(0,0,w,h);
+ // Layered, stylized backdrop: not an actual terrain photograph.
+ c.fillStyle='#203d38';c.beginPath();c.moveTo(0,h*.7);for(let x=0;x<=w+4;x+=4)c.lineTo(x,h*.32+15*Math.sin(x*.021-(s.d||0)*.006)+9*Math.cos(x*.046-(s.d||0)*.004));c.lineTo(w,h);c.lineTo(0,h);c.fill();
+ c.fillStyle='#284c3a';c.beginPath();c.moveTo(0,h*.79);for(let x=0;x<=w+4;x+=4)c.lineTo(x,h*.56+13*Math.sin(x*.031-(s.d||0)*.009));c.lineTo(w,h);c.lineTo(0,h);c.fill();
+ // Elevations from the actual local distance profile, with gaps omitted.
+ const range=100,px=w/(range*2),dist=s.d,base=s.alt;
+ const atD=d=>{let lo=0,hi=p.length-1;while(lo<hi){let m=Math.floor((lo+hi+1)/2);if(p[m].d<=d)lo=m;else hi=m-1;}const a=p[lo],b=p[lo+1];if(!b||!ok(a.alt)||!ok(b.alt)||b.t-a.t>30||b.d<=a.d||d<a.d||d>b.d)return null;return a.alt+(b.alt-a.alt)*(d-a.d)/(b.d-a.d);};
+ const terrain=x=>{const tangent=ground+Math.tan(angle)*(x-cx),d=dist+(x-cx)/px,alt=ok(dist)&&ok(base)&&!s.gap?atD(d):null;
+  if(alt===null)return clamp(tangent,h*.26,h*.96);
+  const profile=ground-(alt-base)*px,blend=clamp((Math.abs(x-cx)-span*.65)/(span*.55),0,1);
+  return clamp(tangent*(1-blend)+profile*blend,h*.26,h*.96);};
+ c.fillStyle='#62563b';c.beginPath();c.moveTo(0,h);for(let x=0;x<=w+4;x+=4)c.lineTo(x,terrain(x));c.lineTo(w,h);c.fill();
+ c.strokeStyle='#d1b886';c.lineWidth=2.2;c.beginPath();for(let x=0;x<=w+4;x+=4){const y=terrain(x);if(x===0)c.moveTo(x,y);else c.lineTo(x,y);}c.stroke();
+ for(let j=0;j<45;j++){const x=(j*67.31-(dist||0)*px*.8)%w,wX=x<0?x+w:x,y=terrain(wX)+7+j%5*7;c.fillStyle=j%2?'#796a48':'#a18b5b';c.fillRect(wX,y,2+j%4,1.5);}
+ c.save();c.translate(cx,ground);c.rotate(angle);c.scale(scale,scale);
+ const line=(points,color,width)=>{c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.lineJoin='round';c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();};
+ const circle=(x,y,r,fill,stroke=null,width=1)=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);if(fill){c.fillStyle=fill;c.fill();}if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke();}};
+ const rear=[-57,-27],front=[57,-27],crank=[-10,-32],seat=[-26,-63],head=[35,-65],bar=[39,-80],r=25;
+ // Wheels, hubs and spokes rotate in response to speed.
+ for(const [x,y] of [rear,front]){circle(x,y,r+1,'#15201c','#111c19',4);circle(x,y,r-3,null,'#afc3bd',2);for(let j=0;j<8;j++){const a=phase.wheel+j*Math.PI/4;line([[x,y],[x+(r-4)*Math.cos(a),y+(r-4)*Math.sin(a)]],'#819c91',.9);}circle(x,y,3,'#cdd9ce');}
+ // Original hardtail mountain-bike silhouette.
+ line([rear,seat,head,crank,rear],'#23342b',7);line([rear,seat,head,crank,rear],'#baf86b',4.1);line([seat,crank],'#baf86b',4.1);
+ line([head,front],'#c3d2cd',6);line([head,front],'#738b81',2);line([head,bar,[48,-80]],'#d8e0d7',3);line([[-36,-65],[-18,-65]],'#0f1b18',5);circle(...crank,7,'#223129','#a1b0a8',1);
+ const uphill=(state.inclination??0)>3,downhill=(state.inclination??0)<-3;
+ const hip=[uphill?-21:downhill?-36:-24,uphill?-74:downhill?-79:-75],shoulder=[uphill?10:downhill?-3:8,uphill?-112:downhill?-102:-110],neck=[shoulder[0]+4,shoulder[1]-9];
+ const foot=a=>[crank[0]+11*Math.cos(a),crank[1]+11*Math.sin(a)];
+ function leg(a,far){const f=foot(a),k=[(hip[0]+f[0])/2+14,(hip[1]+f[1])/2-3];line([hip,k,f],far?'#66746d':'#c6d5d1',far?8:9);line([f,[f[0]+8,f[1]]],'#20312c',5);}
+ const a=state.pedal>0?phase.pedal:.22;
+ leg(a+Math.PI,true);line([crank,foot(a+Math.PI)],'#d3dfd9',2);line([crank,foot(a)],'#e0e8e2',2);leg(a,false);
+ // Torso, bent elbows, head and helmet; heart sits on the rider's chest.
+ line([hip,shoulder],'#1a2523',18);line([hip,shoulder],'#4c9bde',14);line([shoulder,[shoulder[0]+17,shoulder[1]+22],bar],'#e1a979',7);
+ circle(neck[0]+4,neck[1]-5,10,'#e1a979');c.fillStyle='#f4f7ee';c.beginPath();c.ellipse(neck[0]+2,neck[1]-12,12,7,-.22,Math.PI,Math.PI*2);c.fill();line([[neck[0]-8,neck[1]-13],[neck[0]+13,neck[1]-15]],'#baf86b',3);circle(neck[0]+10,neck[1]-7,1.5,'#1c2926');
+ const hx=shoulder[0]-2,hy=shoulder[1]+9;
+ circle(hx,hy,13,state.heartColor+'35');c.fillStyle=state.heartColor;c.beginPath();c.moveTo(hx,hy+7);c.bezierCurveTo(hx-18,hy-4,hx-7,hy-13,hx,hy-5);c.bezierCurveTo(hx+7,hy-13,hx+18,hy-4,hx,hy+7);c.fill();
+ c.restore();
+ c.font='600 12px system-ui';c.fillStyle='#d9e8dd';c.fillText(state.inclination===null?'Gradient unavailable':state.inclination>3?'CLIMBING':state.inclination<-3?'DESCENDING':'ROLLING TERRAIN',12,20);
+ c.textAlign='right';c.fillStyle=state.heartColor;c.fillText(state.hr===null?'HR —':Math.round(state.hr)+' bpm',w-12,20);c.textAlign='left';
+ return state;
+}
+
 export function mountReplay(root,r,format,initial=null){
  const p=replaySamples(r);if(p.length<2)return ()=>{};
- const $=id=>root.querySelector('#'+id),el=$('replayCanvas'),profile=$('replayProfile'),play=$('replayPlay'),range=$('replaySeek'),topo=$('replayTopo'),rate=$('replayRate');
- if(!el||!profile||!play||!range||!topo||!rate)return ()=>{};
+ const $=id=>root.querySelector('#'+id),el=$('replayCanvas'),profile=$('replayProfile'),play=$('replayPlay'),range=$('replaySeek'),topo=$('replayTopo'),rate=$('replayRate'),layers=$('replayLayer'),hrProfile=$('replayHRProfile'),bike=$('riderCanvas');
+ if(!el||!profile||!play||!range||(!topo&&!layers)||!rate)return ()=>{};
  const start=p[0].t,end=p.at(-1).t,duration=end-start,colors=routeColors(r),demo=r.origin==='demo';
- let t=initial?clamp(initial.t,start,end):start,playing=!!initial?.playing&&t<end,raf=0,last=0,lastDraw=0,disposed=false,topoOn=!!initial?.topoOn,tiles=new Map(),tileErrors=0,view=null;if(initial?.rate)rate.value=initial.rate;let altMin=Infinity,altMax=-Infinity,altCount=0;for(const x of p)if(ok(x.alt)){altMin=Math.min(altMin,x.alt);altMax=Math.max(altMax,x.alt);altCount++;}
+ let hrLo=Infinity,hrHi=-Infinity,hrCount=0;for(const x of p)if(ok(x.hr)&&x.hr>=30&&x.hr<=240){hrLo=Math.min(hrLo,x.hr);hrHi=Math.max(hrHi,x.hr);hrCount++;}
+ let t=initial?clamp(initial.t,start,end):start,playing=!!initial?.playing&&t<end,raf=0,last=0,lastDraw=0,disposed=false,layer=initial?.layer||(initial?.topoOn?'topo':'none'),camera=initial?.camera||null,view=null;if(initial?.rate)rate.value=initial.rate;let altMin=Infinity,altMax=-Infinity,altCount=0;for(const x of p)if(ok(x.alt)){altMin=Math.min(altMin,x.alt);altMax=Math.max(altMax,x.alt);altCount++;}
+ let phase={wheel:0,pedal:0};
  const formatTime=s=>[Math.floor(s/3600),Math.floor(s/60)%60,Math.floor(s)%60].map(v=>String(v).padStart(2,'0')).join(':');
  function setup(canvas){let w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);if(!w||!h)return null;
  if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
  let c=canvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);return {c,w,h};}
- function tileLayer(c,w,h,v){
-  const z=clamp(Math.round(Math.log2(v.world/256)),2,16),n=2**z,size=v.world/n;
-  const x0=Math.floor((v.cx-w/2/v.world)*n),x1=Math.floor((v.cx+w/2/v.world)*n),y0=Math.max(0,Math.floor((v.cy-h/2/v.world)*n)),y1=Math.min(n-1,Math.floor((v.cy+h/2/v.world)*n));
-  if((x1-x0+1)*(y1-y0+1)>36)return;
-  let pending=0,loaded=0;
-  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
-   let wx=((x%n)+n)%n,key=z+'/'+y+'/'+wx,im=tiles.get(key);
-   if(!im){
-    im=new Image();im.referrerPolicy='no-referrer';tiles.set(key,im);
-    im.onload=()=>{if(!disposed&&topoOn&&!playing)draw();};im.onerror=()=>{tileErrors++;if(!disposed&&topoOn&&!playing)draw();};
-    im.src='https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/'+key;
-   }
-   const [px,py]=v.map(x/n,y/n);
-   if(im.complete&&im.naturalWidth){c.drawImage(im,px,py,size+.5,size+.5);loaded++;}
-   else if(!im.complete)pending++;
-  }
-  $('replayMapStatus').textContent=pending?'Loading USGS terrain…':loaded?'USGS Topo · The National Map'+(tileErrors?' · Some tiles unavailable':''):'Terrain unavailable; GPS route still works.';
- }
+ const tileLayer=mapTiles(()=>{if(!disposed&&!playing)draw();});
+ const setCamera=cam=>{camera=cam;draw();};
+ const selectAt=at=>{let nearest=null,d=26;for(const q of p){const [x,y]=view.map(q.mx,q.my),dd=Math.hypot(x-at.x,y-at.y);if(dd<d){d=dd;nearest=q;}}if(nearest){t=nearest.t;draw();}};
+ const unbind=mapGestures(el,()=>view,setCamera,selectAt);
+ for(const [id,f] of [['mapPlus',1.6],['mapMinus',1/1.6]])if($(id))$(id).onclick=()=>{if(view)setCamera(changeZoom(view,f));};
+ if($('mapFit'))$('mapFit').onclick=()=>setCamera(null);
+ function useLayer(next){if(next!=='none'&&next!==layer&&!confirm('Load this map layer? The provider receives map tile requests for the displayed area. Your ride file stays on your device.')){if(layers)layers.value=layer;return;}layer=next;if(layers)layers.value=layer;if(topo)topo.textContent=layer==='topo'?'Hide terrain map':'Show terrain map';draw();}
+ if(layers){layers.value=layer;layers.onchange=()=>useLayer(layers.value);}
+ if(topo)topo.onclick=()=>useLayer(layer==='topo'?'none':'topo');
+ const profileSeek=ev=>{const b=ev.currentTarget.getBoundingClientRect();t=start+clamp((ev.clientX-b.left)/b.width,0,1)*duration;draw();};
+ if(profile.addEventListener)profile.addEventListener('click',profileSeek);
+ if(hrProfile?.addEventListener)hrProfile.addEventListener('click',profileSeek);
  function draw(){
   if(disposed)return;
-  const box=setup(el),s=replayAt(p,t);if(!box)return;const {c,w,h}=box;if(!view||view.w!==w||view.h!==h)view={w,h,...replayView(p,w,h)};const v=view;
+  const box=setup(el),s=replayAt(p,t);if(!box)return;const {c,w,h}=box;view=viewport(p,w,h,camera);const v=view;
   c.fillStyle='#182c23';c.fillRect(0,0,w,h);
   c.strokeStyle='#54735b44';c.lineWidth=1;
   for(let x=0;x<w;x+=40){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke();}
   for(let y=0;y<h;y+=40){c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke();}
-  if(topoOn)tileLayer(c,w,h,v);
+  tileLayer(c,w,h,v,layer,$('replayMapStatus'));if($('googleSatellite'))$('googleSatellite').href=googleURL(v);
   const project=p=>v.map(p.mx,p.my);
-  strokeRoute(c,p,project,colors,{width:3.4,alpha:t===start?.94:.62,demo});
+  strokeRoute(c,p,project,colors,{width:layer==='none'?3.4:4.5,alpha:t===start?.94:.7,demo});
   strokeRoute(c,p,project,colors,{end:s.index,partial:s.gap?null:s,width:5,demo});
   let [x,y]=v.map(s.mx,s.my);
   const edge=(p[s.index+1]||p[s.index]).recordIndex,activeColor=colorForEdge(colors,edge,demo);
@@ -75,20 +175,54 @@ export function mountReplay(root,r,format,initial=null){
     q.strokeStyle='#d5f98c';q.beginPath();q.moveTo(xx(t),0);q.lineTo(xx(t),ph);q.stroke();
    }else{q.fillStyle='#a5b6a9';q.font='13px system-ui';q.fillText('Elevation unavailable',12,ph/2);}
   }
+  if(hrProfile){
+   const b=setup(hrProfile);if(b){const {c:q,w:pw,h:ph}=b;q.fillStyle='#1c3025';q.fillRect(0,0,pw,ph);
+    if(hrCount>=2){let lo=hrLo,hi=Math.max(lo+1,hrHi),xx=x=>(x-start)/Math.max(1,duration)*pw,yy=y=>ph-6-(y-lo)/(hi-lo)*(ph-12);q.strokeStyle='#ff9b9e';q.lineWidth=2;q.beginPath();let prior=null;for(const x of p){if(!ok(x.hr)||x.hr<30||x.hr>240){prior=null;continue;}const u=xx(x.t),v=yy(x.hr);if(!prior||x.t-prior.t>30)q.moveTo(u,v);else q.lineTo(u,v);prior=x;}q.stroke();q.strokeStyle='#d5f98c';q.beginPath();q.moveTo(xx(t),0);q.lineTo(xx(t),ph);q.stroke();}
+    else{q.fillStyle='#9daf9e';q.fillText('Heart rate unavailable',12,ph/2);}
+   }
+  }
+  const g=s.gap?null:gradeAt(p,s.index);if($('replayGrade'))$('replayGrade').textContent=ok(g)?g.toFixed(1)+'%':'—';
+  if(bike){const b=setup(bike);if(b){const state=drawRider(b.c,b.w,b.h,p,s,g,phase,format);if($('riderCadence'))$('riderCadence').textContent=state.recorded?'Cadence '+Math.round(state.cadence)+' rpm · recorded':state.coasting?'Illustrative coasting':'Cadence unavailable · illustrative motion';if($('riderHR')){$('riderHR').textContent=state.hr===null?'HR unavailable':Math.round(state.hr)+' bpm';if($('riderHR').style)$('riderHR').style.color=state.heartColor;}}}
   range.value=duration?(t-start)/duration*1000:0;$('replayClock').textContent=formatTime(t-start)+' / '+formatTime(duration);
   $('replaySpeed').textContent=s.gap?'—':format.speed(s.speed);$('replayAltitude').textContent=s.gap?'—':format.alt(s.alt);$('replayDistance').textContent=s.gap?'—':format.dist(s.d);$('replayHR').textContent=s.gap||!ok(s.hr)?'—':Math.round(s.hr)+' bpm';
   $('replayGap').textContent=s.gap?'Recording gap — rider position held at last GPS sample.':'';
  }
- function frame(now){if(!playing||disposed)return;if(last)t=Math.min(end,t+Math.min(.15,(now-last)/1000)*Number(rate.value||60));last=now;if(now-lastDraw>=32||t>=end){draw();lastDraw=now;}if(t>=end){playing=false;play.textContent='▶ Replay';return;}raf=requestAnimationFrame(frame);}
+ function frame(now){if(!playing||disposed)return;if(last){const dt=Math.min(.15,(now-last)/1000),s=replayAt(p,t),v=riderState(s,s.gap?null:gradeAt(p,s.index));phase.wheel=(phase.wheel+dt*clamp((v.speed??0)*2.6,0,30))%(2*Math.PI);phase.pedal=(phase.pedal+dt*v.pedal/60*2*Math.PI)%(2*Math.PI);t=Math.min(end,t+dt*Number(rate.value||60));}last=now;if(now-lastDraw>=32||t>=end){draw();lastDraw=now;}if(t>=end){playing=false;play.textContent='▶ Replay';return;}raf=requestAnimationFrame(frame);}
  play.onclick=()=>{if(playing){playing=false;cancelAnimationFrame(raf);play.textContent='▶ Resume';}else{if(t>=end)t=start;playing=true;last=0;play.textContent='Ⅱ Pause';raf=requestAnimationFrame(frame);}draw();};
  range.oninput=()=>{t=start+Number(range.value)/1000*duration;draw();};
  $('replayReset').onclick=()=>{playing=false;cancelAnimationFrame(raf);t=start;play.textContent='▶ Play';draw();};
- topo.onclick=()=>{if(!topoOn&&!confirm('Load USGS topographic map tiles? The map provider receives requests indicating the displayed ride area. Your FIT file is not uploaded.'))return;topoOn=!topoOn;topo.textContent=topoOn?'Hide terrain map':'Show terrain map';$('replayMapStatus').textContent=topoOn?'Loading USGS terrain…':'Offline GPS trace · no basemap';draw();};
  function resize(){draw();}window.addEventListener('resize',resize);
- topo.textContent=topoOn?'Hide terrain map':'Show terrain map';
+ if(topo)topo.textContent=layer==='topo'?'Hide terrain map':'Show terrain map';
  if(playing){play.textContent='Ⅱ Pause';raf=requestAnimationFrame(frame);}else if(t>=end)play.textContent='▶ Replay';else if(t>start)play.textContent='▶ Resume';
  draw();
- const dispose=()=>{disposed=true;playing=false;cancelAnimationFrame(raf);window.removeEventListener('resize',resize);};
- dispose.snapshot=()=>({t,playing,topoOn,rate:rate.value});
+ const dispose=()=>{disposed=true;playing=false;cancelAnimationFrame(raf);window.removeEventListener('resize',resize);unbind();profile.removeEventListener?.('click',profileSeek);hrProfile?.removeEventListener?.('click',profileSeek);};
+ dispose.snapshot=()=>({t,playing,layer,camera,rate:rate.value});
  return dispose;
+}
+
+// Geographic ride-history map. Routes are rendered locally; tile requests
+// happen only if the user chooses a map layer.
+export function mountHistoryMap(root,rides,openRide){
+ const $=id=>root.querySelector('#'+id),el=$('historyMap'),layerSelect=$('historyLayer');
+ if(!el||!layerSelect)return ()=>{};
+ const routes=rides.map(r=>({r,p:replaySamples(r)})).filter(x=>x.p.length>1);
+ if(!routes.length)return ()=>{};
+ const all=routes.flatMap(x=>x.p),base=all[0];let camera=null,view=null,layer='none',disposed=false;
+ const tileLayer=mapTiles(()=>{if(!disposed)draw();});
+ function draw(){
+  if(disposed)return;const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;const dpr=Math.min(2,window.devicePixelRatio||1);el.width=Math.round(w*dpr);el.height=Math.round(h*dpr);const c=el.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
+  view=viewport(all,w,h,camera);c.fillStyle='#17291f';c.fillRect(0,0,w,h);tileLayer(c,w,h,view,layer,$('historyMapStatus'));
+  c.lineCap='round';c.lineJoin='round';for(const {r,p} of routes){
+   c.beginPath();for(let i=0;i<p.length;i++){const [x,y]=view.map(p[i].mx,p[i].my);if(i===0||p[i].t-p[i-1].t>30||p[i].recordIndex!==p[i-1].recordIndex+1)c.moveTo(x,y);else c.lineTo(x,y);}
+   c.strokeStyle='#8cf06755';c.lineWidth=5;c.stroke();c.strokeStyle='#baf86b';c.lineWidth=1.8;c.stroke();const [x,y]=view.map(p[0].mx,p[0].my);c.beginPath();c.arc(x,y,4,0,Math.PI*2);c.fillStyle='#f2bb76';c.fill();
+  }
+  if($('historyGoogle'))$('historyGoogle').href=googleURL(view);
+ }
+ const set=cam=>{camera=cam;draw();};
+ const unbind=mapGestures(el,()=>view,set,at=>{let near=null,best=25;for(const {r,p} of routes){for(const q of p){const [x,y]=view.map(q.mx,q.my),d=Math.hypot(x-at.x,y-at.y);if(d<best){best=d;near=r;}}}if(near)openRide(near.id);});
+ for(const [id,f] of [['historyPlus',1.6],['historyMinus',1/1.6]])if($(id))$(id).onclick=()=>{if(view)set(changeZoom(view,f));};
+ if($('historyFit'))$('historyFit').onclick=()=>set(null);
+ layerSelect.onchange=()=>{const next=layerSelect.value;if(next!=='none'&&!confirm('Load map tiles for the displayed ride-history area?')){layerSelect.value=layer;return;}layer=next;draw();};
+ window.addEventListener('resize',draw);draw();
+ return ()=>{disposed=true;unbind();window.removeEventListener('resize',draw);};
 }
