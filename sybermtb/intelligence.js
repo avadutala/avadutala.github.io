@@ -1,7 +1,7 @@
 // Trail traversals and comparisons, derived only from recorded GPS and matched intervals.
-import {distance} from './engine.js?v=070';
-import {trailStats} from './trail.js?v=070';
-import {routeColors,NAMING_VERSION} from './names.js?v=070';
+import {distance} from './engine.js?v=080';
+import {trailStats} from './trail.js?v=080';
+import {routeColors,NAMING_VERSION} from './names.js?v=080';
 const ok=Number.isFinite,gps=p=>p&&ok(p.lat)&&ok(p.lon),mean=(v)=>v.length?v.reduce((a,b)=>a+b,0)/v.length:null;
 function edgeOK(a,b){return !!a&&!!b&&ok(a.t)&&ok(b.t)&&b.t>a.t&&b.t-a.t<=30&&ok(a.d)&&ok(b.d)&&b.d>=a.d;}
 export function sectionStats(points,start=0,end=points.length-1,include=null){

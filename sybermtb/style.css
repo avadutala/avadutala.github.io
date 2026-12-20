@@ -100,3 +100,45 @@ main h1{overflow-wrap:anywhere}
 .rider-caption{display:flex;justify-content:space-between;gap:7px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:7px}
 .hr-legend{display:flex;flex-wrap:wrap;gap:7px 12px;color:var(--muted);font-size:11px;margin-top:9px;align-items:center}
 .hr-legend i{display:inline-block;width:8px;height:8px;border-radius:50%}
+
+/* v0.8: transparent corner rider and trail legend share the main map. */
+.inline-replay .replay-map>#replayCanvas{height:clamp(420px,60vw,620px);min-height:420px;max-height:none}
+.ride-map-legend{position:absolute;top:9px;left:9px;width:min(43%,300px);max-height:190px;overflow:auto;border-radius:10px;background:#12251edb;border:1px solid #68807055;padding:8px 9px;color:#f0f9e9;overscroll-behavior:contain;z-index:2}
+.ride-map-legend summary{font-size:12px;font-weight:700;cursor:pointer}
+.ride-map-legend .trail-route-legend{display:flex;flex-direction:column;gap:4px;margin:7px 0 0}
+.ride-map-legend .route-legend-item{font-size:11px;padding:3px 0;background:none;gap:5px;border:0;min-width:0}
+.ride-map-legend .route-legend-item span{overflow-wrap:anywhere;min-width:0}
+.ride-map-legend .route-legend-item strong{font-size:10px;white-space:nowrap}
+.terrain-corner{position:absolute;top:7px;right:8px;width:min(47%,330px);pointer-events:none;z-index:1;border-radius:12px;overflow:hidden;background:linear-gradient(135deg,#11251d90,#11251d11)}
+.inline-replay .terrain-corner #riderCanvas{width:100%;height:clamp(150px,24vw,220px);min-height:0;max-height:none;margin:0;cursor:default;touch-action:auto}
+.terrain-corner #riderCadence{display:block;color:#e7f3e3;background:#10241dd9;font-size:10px;padding:4px 7px;line-height:1.25}
+.replay-map .map-zoom{top:auto;bottom:47px;right:9px;z-index:3}
+.replay-highlights{margin:14px 0 10px}
+.replay-highlights h3{margin:0;font-size:16px}
+.highlight-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:7px;margin-top:10px}
+.highlight-chip{padding:11px;background:#203329;color:var(--text);border:1px solid var(--border);text-align:left;border-radius:10px;cursor:pointer;min-height:54px;display:flex;flex-direction:column;gap:5px}
+.highlight-chip strong{font-size:12px}.highlight-chip span{font-size:11px;color:var(--muted)}
+.highlight-chip.climb{border-left:3px solid #baf86b}.highlight-chip.descent{border-left:3px solid #64c9fc}.highlight-chip.speed{border-left:3px solid #e8f6ff}.highlight-chip.braking{border-left:3px solid #efb16e}.highlight-chip.jump{border-left:3px solid #ffa5dc}.highlight-chip.impact{border-left:3px solid #f87e85}
+.sensor-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.sensor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:10px}
+.sensor-item{padding:10px 12px;background:#1b2d24;border-radius:10px;min-width:0}
+.sensor-item strong{font-size:13px}.sensor-item small,.fit-fields small,.sensor-history-row small{display:block;font-size:11px;color:var(--muted);margin-top:5px}
+.sensor-item .tag{font-size:10px}
+.sensor-history-row{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;color:var(--text);border:0;border-bottom:1px solid var(--border);padding:9px 0;background:transparent;gap:10px;min-height:48px;cursor:pointer}
+.sensor-history-row strong{font-size:13px;overflow-wrap:anywhere}.sensor-history-row .tag{flex-shrink:0}
+.audit-select{display:block;width:100%;margin-top:8px}
+.fit-message{border-bottom:1px solid var(--border);padding:11px 0}
+.fit-message summary{display:flex;justify-content:space-between;gap:5px;align-items:center;font-size:12px;cursor:pointer;min-height:34px;overflow-wrap:anywhere}
+.fit-message summary::before{content:'▸';color:var(--accent);flex:none}.fit-message[open] summary::before{content:'▾'}
+.fit-message summary b{flex:1}.fit-message summary>span{color:var(--muted);text-align:right}
+.fit-fields>div{display:flex;justify-content:space-between;gap:8px;padding:8px 0 8px 11px;border-top:1px solid #31453a;font-size:11px;overflow-wrap:anywhere}
+.fit-fields>div>span:last-child{text-align:right}
+@media(max-width:620px){
+ .inline-replay .replay-map>#replayCanvas{height:clamp(390px,110vw,480px);min-height:390px}
+ .terrain-corner{width:53%;right:5px;top:5px}
+ .inline-replay .terrain-corner #riderCanvas{height:clamp(132px,39vw,175px)}
+ .ride-map-legend{width:43%;top:5px;left:5px;max-height:155px;padding:6px}
+ .ride-map-legend .route-legend-item{font-size:10px}.ride-map-legend .route-legend-item strong{display:none}
+ .highlight-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .sensor-grid{grid-template-columns:1fr}
+}

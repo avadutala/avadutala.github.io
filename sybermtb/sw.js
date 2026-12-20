@@ -1,5 +1,5 @@
-const CACHE = "sybermtb-home-v070";
-const ASSETS = ["./","./index.html","./app.js?v=070","./engine.js?v=070","./garmin.js?v=070","./trail.js?v=070","./replay.js?v=070","./names.js?v=070","./intelligence.js?v=070","./style.css?v=070","./register.js?v=070","./manifest.webmanifest","./icon-180.png","./icon-192.png","./icon-512.png"];
+const CACHE = "sybermtb-home-v080";
+const ASSETS = ["./","./index.html","./app.js?v=080","./engine.js?v=080","./garmin.js?v=080","./trail.js?v=080","./replay.js?v=080","./names.js?v=080","./intelligence.js?v=080","./sensors.js?v=080","./fit-profile.js?v=080","./style.css?v=080","./register.js?v=080","./manifest.webmanifest","./icon-180.png","./icon-192.png","./icon-512.png"];
 const URLS = new Set(ASSETS.map(a=>new URL(a,self.registration.scope).href));
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(a=>new Request(new URL(a,self.registration.scope),{cache:"reload"})))).then(()=>self.skipWaiting()));

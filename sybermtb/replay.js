@@ -1,5 +1,6 @@
 // Replay recorded GPS and timestamps. No map requests until the rider opts in.
-import {routeColors,strokeRoute,colorForEdge,nameForEdge} from './names.js?v=070';
+import {routeColors,strokeRoute,colorForEdge,nameForEdge} from './names.js?v=080';
+import {rideHighlights} from './sensors.js?v=080';
 const ok=Number.isFinite;
 export const gpsPoint=p=>ok(p.lat)&&ok(p.lon)&&Math.abs(p.lat)<=85&&Math.abs(p.lon)<=180;
 export function mercator(p){let lat=p.lat*Math.PI/180;return [(p.lon+180)/360,(1-Math.asinh(Math.tan(lat))/Math.PI)/2];}
@@ -24,8 +25,8 @@ export function replayView(p,w,h){
  return {world,cx,cy,map:(x,y)=>[(x-cx)*world+w/2,(y-cy)*world+h/2]};
 }
 const MAP_LAYERS={topo:{path:'USGSTopo',name:'USGS Topo · The National Map'},satellite:{path:'USGSImageryOnly',name:'USGS / USDA aerial imagery'}};
-function viewport(p,w,h,camera){
- const fit=replayView(p,w,h),world=camera?.world||fit.world,cx=camera?.cx??fit.cx,cy=camera?.cy??fit.cy;
+function viewport(p,w,h,camera,top=0){
+ const fit=replayView(p,w,Math.max(90,h-top)),world=camera?.world||fit.world,cx=camera?.cx??fit.cx,cy=camera?.cy??(fit.cy-top/(2*world));
  return {w,h,world,cx,cy,map:(x,y)=>[(x-cx)*world+w/2,(y-cy)*world+h/2]};
 }
 export function changeZoom(v,factor,x=v.w/2,y=v.h/2){
@@ -85,12 +86,12 @@ export function riderState(s,grade){
  const heartColor=hr===null?'#87978f':hr<100?'#65c9f7':hr<130?'#baf86b':hr<160?'#ffc268':'#ff728b';
  return {speed,hr,inclination,cadence,pedal,heartColor,recorded,coasting:speed!==null&&speed>.5&&pedal===0};
 }
-function drawRider(c,w,h,p,s,g,phase,format){
- const state=riderState(s,g),cx=w*.50,ground=h*.74,angle=-Math.atan((state.inclination??0)/100),scale=Math.min(w/308,h/205,1.45),span=Math.max(55,w*.24);
- c.fillStyle='#152a29';c.fillRect(0,0,w,h);
+function drawRider(c,w,h,p,s,g,phase,format,jump=null){
+ const state=riderState(s,g),cx=w*.50,ground=h*.79,angle=-Math.atan((state.inclination??0)/100),scale=Math.min(w/205,h/185,1.45),span=Math.max(55,w*.24);
+ // Transparent inset over the map; ground is highlighted, not an opaque panel.
  // Layered, stylized backdrop: not an actual terrain photograph.
- c.fillStyle='#203d38';c.beginPath();c.moveTo(0,h*.7);for(let x=0;x<=w+4;x+=4)c.lineTo(x,h*.32+15*Math.sin(x*.021-(s.d||0)*.006)+9*Math.cos(x*.046-(s.d||0)*.004));c.lineTo(w,h);c.lineTo(0,h);c.fill();
- c.fillStyle='#284c3a';c.beginPath();c.moveTo(0,h*.79);for(let x=0;x<=w+4;x+=4)c.lineTo(x,h*.56+13*Math.sin(x*.031-(s.d||0)*.009));c.lineTo(w,h);c.lineTo(0,h);c.fill();
+ c.fillStyle='#203d3866';c.beginPath();c.moveTo(0,h*.7);for(let x=0;x<=w+4;x+=4)c.lineTo(x,h*.32+15*Math.sin(x*.021-(s.d||0)*.006)+9*Math.cos(x*.046-(s.d||0)*.004));c.lineTo(w,h);c.lineTo(0,h);c.fill();
+ c.fillStyle='#284c3a88';c.beginPath();c.moveTo(0,h*.79);for(let x=0;x<=w+4;x+=4)c.lineTo(x,h*.56+13*Math.sin(x*.031-(s.d||0)*.009));c.lineTo(w,h);c.lineTo(0,h);c.fill();
  // Elevations from the actual local distance profile, with gaps omitted.
  const range=100,px=w/(range*2),dist=s.d,base=s.alt;
  const atD=d=>{let lo=0,hi=p.length-1;while(lo<hi){let m=Math.floor((lo+hi+1)/2);if(p[m].d<=d)lo=m;else hi=m-1;}const a=p[lo],b=p[lo+1];if(!b||!ok(a.alt)||!ok(b.alt)||b.t-a.t>30||b.d<=a.d||d<a.d||d>b.d)return null;return a.alt+(b.alt-a.alt)*(d-a.d)/(b.d-a.d);};
@@ -98,10 +99,10 @@ function drawRider(c,w,h,p,s,g,phase,format){
   if(alt===null)return clamp(tangent,h*.26,h*.96);
   const profile=ground-(alt-base)*px,blend=clamp((Math.abs(x-cx)-span*.65)/(span*.55),0,1);
   return clamp(tangent*(1-blend)+profile*blend,h*.26,h*.96);};
- c.fillStyle='#62563b';c.beginPath();c.moveTo(0,h);for(let x=0;x<=w+4;x+=4)c.lineTo(x,terrain(x));c.lineTo(w,h);c.fill();
+ c.fillStyle='#62563bbf';c.beginPath();c.moveTo(0,h);for(let x=0;x<=w+4;x+=4)c.lineTo(x,terrain(x));c.lineTo(w,h);c.fill();
  c.strokeStyle='#d1b886';c.lineWidth=2.2;c.beginPath();for(let x=0;x<=w+4;x+=4){const y=terrain(x);if(x===0)c.moveTo(x,y);else c.lineTo(x,y);}c.stroke();
  for(let j=0;j<45;j++){const x=(j*67.31-(dist||0)*px*.8)%w,wX=x<0?x+w:x,y=terrain(wX)+7+j%5*7;c.fillStyle=j%2?'#796a48':'#a18b5b';c.fillRect(wX,y,2+j%4,1.5);}
- c.save();c.translate(cx,ground);c.rotate(angle);c.scale(scale,scale);
+ c.save();c.translate(cx,ground-(jump?Math.sin(Math.PI*jump.progress)*Math.min(h*.16,24):0));c.rotate(angle);c.scale(scale,scale);
  const line=(points,color,width)=>{c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.lineJoin='round';c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();};
  const circle=(x,y,r,fill,stroke=null,width=1)=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);if(fill){c.fillStyle=fill;c.fill();}if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke();}};
  const rear=[-57,-27],front=[57,-27],crank=[-10,-32],seat=[-26,-63],head=[35,-65],bar=[39,-80],r=25;
@@ -122,16 +123,26 @@ function drawRider(c,w,h,p,s,g,phase,format){
  const hx=shoulder[0]-2,hy=shoulder[1]+9;
  circle(hx,hy,13,state.heartColor+'35');c.fillStyle=state.heartColor;c.beginPath();c.moveTo(hx,hy+7);c.bezierCurveTo(hx-18,hy-4,hx-7,hy-13,hx,hy-5);c.bezierCurveTo(hx+7,hy-13,hx+18,hy-4,hx,hy+7);c.fill();
  c.restore();
- c.font='600 12px system-ui';c.fillStyle='#d9e8dd';c.fillText(state.inclination===null?'Gradient unavailable':state.inclination>3?'CLIMBING':state.inclination<-3?'DESCENDING':'ROLLING TERRAIN',12,20);
- c.textAlign='right';c.fillStyle=state.heartColor;c.fillText(state.hr===null?'HR —':Math.round(state.hr)+' bpm',w-12,20);c.textAlign='left';
+ c.font='bold 10px system-ui';c.fillStyle='#f1f7ee';c.fillText(jump?'RECORDED JUMP':state.inclination===null?'GRADE —':state.inclination>3?'CLIMBING':state.inclination<-3?'DESCENDING':'ROLLING',7,14);
+ c.textAlign='right';c.fillStyle=state.heartColor;c.fillText(state.hr===null?'HR —':Math.round(state.hr)+' bpm',w-6,14);c.textAlign='left';
  return state;
 }
 
+export function advanceReplayTime(t,dt,rate,events,cinematic,end){
+ if(!cinematic)return Math.min(end,t+dt*rate);
+ let next=Math.min(end,t+dt*rate);
+ for(const e of events){
+  const pre=e.kind==='jump'?2:3,post=e.kind==='jump'?Math.max(2,e.hang??0)+1:3,lo=e.t-pre,hi=e.t+post;
+  if(t>=lo&&t<hi)next=Math.min(next,t+dt*Math.min(rate,e.kind==='jump'?2:10));
+  else if(t<lo&&next>lo)next=lo;
+ }
+ return Math.min(end,next);
+}
 export function mountReplay(root,r,format,initial=null){
  const p=replaySamples(r);if(p.length<2)return ()=>{};
  const $=id=>root.querySelector('#'+id),el=$('replayCanvas'),profile=$('replayProfile'),play=$('replayPlay'),range=$('replaySeek'),topo=$('replayTopo'),rate=$('replayRate'),layers=$('replayLayer'),hrProfile=$('replayHRProfile'),bike=$('riderCanvas');
  if(!el||!profile||!play||!range||(!topo&&!layers)||!rate)return ()=>{};
- const start=p[0].t,end=p.at(-1).t,duration=end-start,colors=routeColors(r),demo=r.origin==='demo';
+ const start=p[0].t,end=p.at(-1).t,duration=end-start,colors=routeColors(r),demo=r.origin==='demo',events=rideHighlights(r),cinematic=$('replayCinematic');if(cinematic&&initial?.cinematic!=null)cinematic.checked=initial.cinematic;
  let hrLo=Infinity,hrHi=-Infinity,hrCount=0;for(const x of p)if(ok(x.hr)&&x.hr>=30&&x.hr<=240){hrLo=Math.min(hrLo,x.hr);hrHi=Math.max(hrHi,x.hr);hrCount++;}
  let t=initial?clamp(initial.t,start,end):start,playing=!!initial?.playing&&t<end,raf=0,last=0,lastDraw=0,disposed=false,layer=initial?.layer||(initial?.topoOn?'topo':'none'),camera=initial?.camera||null,view=null;if(initial?.rate)rate.value=initial.rate;let altMin=Infinity,altMax=-Infinity,altCount=0;for(const x of p)if(ok(x.alt)){altMin=Math.min(altMin,x.alt);altMax=Math.max(altMax,x.alt);altCount++;}
  let phase={wheel:0,pedal:0};
@@ -153,7 +164,7 @@ export function mountReplay(root,r,format,initial=null){
  if(hrProfile?.addEventListener)hrProfile.addEventListener('click',profileSeek);
  function draw(){
   if(disposed)return;
-  const box=setup(el),s=replayAt(p,t);if(!box)return;const {c,w,h}=box;view=viewport(p,w,h,camera);const v=view;
+  const box=setup(el),s=replayAt(p,t);if(!box)return;const {c,w,h}=box;view=viewport(p,w,h,camera,bike?Math.min(h*.43,205):0);const v=view;
   c.fillStyle='#182c23';c.fillRect(0,0,w,h);
   c.strokeStyle='#54735b44';c.lineWidth=1;
   for(let x=0;x<w;x+=40){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke();}
@@ -162,6 +173,8 @@ export function mountReplay(root,r,format,initial=null){
   const project=p=>v.map(p.mx,p.my);
   strokeRoute(c,p,project,colors,{width:layer==='none'?3.4:4.5,alpha:t===start?.94:.7,demo});
   strokeRoute(c,p,project,colors,{end:s.index,partial:s.gap?null:s,width:5,demo});
+  const markerColors={climb:'#baf86b',descent:'#64c9fc',speed:'#e8f6ff',braking:'#efb16e',jump:'#ffa5dc',impact:'#f87e85'};
+  for(const e of events){if(e.t<start||e.t>end)continue;const a=replayAt(p,e.t);if(a.gap)continue;const [ex,ey]=v.map(a.mx,a.my);c.beginPath();c.arc(ex,ey,4,0,2*Math.PI);c.fillStyle=markerColors[e.kind]||'#c9e5c4';c.fill();c.strokeStyle='#14251d';c.lineWidth=1.5;c.stroke();}
   let [x,y]=v.map(s.mx,s.my);
   const edge=(p[s.index+1]||p[s.index]).recordIndex,activeColor=colorForEdge(colors,edge,demo);
   c.beginPath();c.arc(x,y,13,0,2*Math.PI);c.fillStyle=activeColor+'55';c.fill();
@@ -182,12 +195,12 @@ export function mountReplay(root,r,format,initial=null){
    }
   }
   const g=s.gap?null:gradeAt(p,s.index);if($('replayGrade'))$('replayGrade').textContent=ok(g)?g.toFixed(1)+'%':'—';
-  if(bike){const b=setup(bike);if(b){const state=drawRider(b.c,b.w,b.h,p,s,g,phase,format);if($('riderCadence'))$('riderCadence').textContent=state.recorded?'Cadence '+Math.round(state.cadence)+' rpm · recorded':state.coasting?'Illustrative coasting':'Cadence unavailable · illustrative motion';if($('riderHR')){$('riderHR').textContent=state.hr===null?'HR unavailable':Math.round(state.hr)+' bpm';if($('riderHR').style)$('riderHR').style.color=state.heartColor;}}}
+  if(bike){const b=setup(bike);if(b){const j=events.find(e=>e.kind==='jump'&&ok(e.hang)&&e.hang>0&&t>=e.t&&t<=e.t+e.hang);const state=drawRider(b.c,b.w,b.h,p,s,g,phase,format,j?{progress:(t-j.t)/j.hang}:null);if($('riderCadence'))$('riderCadence').textContent=state.recorded?'Cadence '+Math.round(state.cadence)+' rpm · recorded':state.coasting?'Illustrative coasting':'Cadence unavailable · illustrative motion';if($('riderHR')){$('riderHR').textContent=state.hr===null?'HR unavailable':Math.round(state.hr)+' bpm';if($('riderHR').style)$('riderHR').style.color=state.heartColor;}}}
   range.value=duration?(t-start)/duration*1000:0;$('replayClock').textContent=formatTime(t-start)+' / '+formatTime(duration);
   $('replaySpeed').textContent=s.gap?'—':format.speed(s.speed);$('replayAltitude').textContent=s.gap?'—':format.alt(s.alt);$('replayDistance').textContent=s.gap?'—':format.dist(s.d);$('replayHR').textContent=s.gap||!ok(s.hr)?'—':Math.round(s.hr)+' bpm';
   $('replayGap').textContent=s.gap?'Recording gap — rider position held at last GPS sample.':'';
  }
- function frame(now){if(!playing||disposed)return;if(last){const dt=Math.min(.15,(now-last)/1000),s=replayAt(p,t),v=riderState(s,s.gap?null:gradeAt(p,s.index));phase.wheel=(phase.wheel+dt*clamp((v.speed??0)*2.6,0,30))%(2*Math.PI);phase.pedal=(phase.pedal+dt*v.pedal/60*2*Math.PI)%(2*Math.PI);t=Math.min(end,t+dt*Number(rate.value||60));}last=now;if(now-lastDraw>=32||t>=end){draw();lastDraw=now;}if(t>=end){playing=false;play.textContent='▶ Replay';return;}raf=requestAnimationFrame(frame);}
+ function frame(now){if(!playing||disposed)return;if(last){const dt=Math.min(.15,(now-last)/1000),s=replayAt(p,t),v=riderState(s,s.gap?null:gradeAt(p,s.index));phase.wheel=(phase.wheel+dt*clamp((v.speed??0)*2.6,0,30))%(2*Math.PI);phase.pedal=(phase.pedal+dt*v.pedal/60*2*Math.PI)%(2*Math.PI);t=advanceReplayTime(t,dt,Number(rate.value||60),events,!!cinematic?.checked,end);}last=now;if(now-lastDraw>=32||t>=end){draw();lastDraw=now;}if(t>=end){playing=false;play.textContent='▶ Replay';return;}raf=requestAnimationFrame(frame);}
  play.onclick=()=>{if(playing){playing=false;cancelAnimationFrame(raf);play.textContent='▶ Resume';}else{if(t>=end)t=start;playing=true;last=0;play.textContent='Ⅱ Pause';raf=requestAnimationFrame(frame);}draw();};
  range.oninput=()=>{t=start+Number(range.value)/1000*duration;draw();};
  $('replayReset').onclick=()=>{playing=false;cancelAnimationFrame(raf);t=start;play.textContent='▶ Play';draw();};
@@ -196,7 +209,8 @@ export function mountReplay(root,r,format,initial=null){
  if(playing){play.textContent='Ⅱ Pause';raf=requestAnimationFrame(frame);}else if(t>=end)play.textContent='▶ Replay';else if(t>start)play.textContent='▶ Resume';
  draw();
  const dispose=()=>{disposed=true;playing=false;cancelAnimationFrame(raf);window.removeEventListener('resize',resize);unbind();profile.removeEventListener?.('click',profileSeek);hrProfile?.removeEventListener?.('click',profileSeek);};
- dispose.snapshot=()=>({t,playing,layer,camera,rate:rate.value});
+ dispose.seek=at=>{if(!ok(at))return;t=clamp(at,start,end);draw();};
+ dispose.snapshot=()=>({t,playing,layer,camera,rate:rate.value,cinematic:cinematic?.checked});
  return dispose;
 }
 

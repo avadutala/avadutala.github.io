@@ -1,3 +1,4 @@
+import {auditFIT} from './sensors.js?v=080';
 // Brand-independent ride model. All quantities use SI; presentation converts units.
 const FIT_EPOCH = 631065600;
 const finite = x => typeof x === 'number' && Number.isFinite(x);
@@ -41,7 +42,7 @@ export function parseFIT(input,filename='Garmin activity.fit'){
  if(p.length<2)throw Error('No usable time-series ride data found.');
  const s=sessions[0],type=classify(s.sport,s.subSport);
  p.sort((a,b)=>a.t-b.t);p=p.filter((x,i)=>i===0||x.t>p[i-1].t);if(p.length<2)throw Error('Not enough distinct timestamps.');
- return buildRide({id:'fit-'+p[0].t+'-'+p[p.length-1].t+'-'+Math.round(s.dist||0),name:filename.replace(/\.(fit|zip)$/i,'').replace(/[_-]/g,' '),source:'FIT import',kind:type,points:p,session:s,origin:'manual'});
+ return buildRide({id:'fit-'+p[0].t+'-'+p[p.length-1].t+'-'+Math.round(s.dist||0),name:filename.replace(/\.(fit|zip)$/i,'').replace(/[_-]/g,' '),source:'FIT import',kind:type,points:p,session:s,origin:'manual',sensorAudit:auditFIT(b)});
 }
 export function buildRide(r){
  const p=r.points;let cumulative=0;
