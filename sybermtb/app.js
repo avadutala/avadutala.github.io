@@ -1,8 +1,8 @@
-import {trailStats,bands,repeatMatch} from './trail.js';
-import {mountReplay,replaySamples} from './replay.js';
-import {trailBounds,fetchTrailWays,matchTrailNames} from './names.js';
-import {POLL_MS,validRelay,validCode,loadConnection,persistConnection,listActivities,downloadActivity} from './garmin.js';
-import {parseFIT,extractFiles,analyze,demoRide,present,buildRide,shortRide,routeOverlap} from './engine.js';
+import {trailStats,bands,repeatMatch} from './trail.js?v=061';
+import {mountReplay,replaySamples} from './replay.js?v=061';
+import {trailBounds,identifyRide,NAMING_VERSION,rideTitle,cleanName} from './names.js?v=061';
+import {POLL_MS,validRelay,validCode,loadConnection,persistConnection,listActivities,downloadActivity} from './garmin.js?v=061';
+import {parseFIT,extractFiles,analyze,demoRide,present,buildRide,shortRide,routeOverlap} from './engine.js?v=061';
 const $=q=>document.querySelector(q),main=$('#main'),fileInput=$('#files'),demo=[demoRide(),demoRide(1)];let rides=[],page='Home',selected=null,reviewRide=null,units=readUnits(),db,storageOK=true;
 function readUnits(){try{return localStorage.getItem('syber-units')||'imperial';}catch{return 'imperial';}}
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -26,7 +26,7 @@ async function save(r){if(storageOK){try{await transact('readwrite',s=>s.put(r))
 function toast(msg){const el=$('#toast');el.textContent=msg;el.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.display='none',6000);}
 function go(p,id){page=p;if(id)selected=id;render();window.scrollTo(0,0);}
 let disposeReplay=()=>{},replayMounted=false;
-function render(){disposeReplay();disposeReplay=()=>{};replayMounted=false;nav();if(page==='Home')home();if(page==='Rides')rideList();if(page==='Compare')compare();if(page==='Sources')sources();if(page==='Trends')trends();if(page==='Replay')replay();requestAnimationFrame(drawAll);if(autoNames)queueNaming();}
+function render(){disposeReplay();disposeReplay=()=>{};replayMounted=false;nav();if(page==='Home')home();if(page==='Rides')rideList();if(page==='Compare')compare();if(page==='Sources')sources();if(page==='Trends')trends();if(page==='Replay')replay();requestAnimationFrame(drawAll);if(autoNames||batchActive)queueNaming();}
 function home(){const r=current(),a=analyze(r),demoMode=r.origin==='demo';
 main.innerHTML=title('Ride overview',escape(rideName(r)),demoMode?'Explore this synthetic example, or import an original Garmin FIT file to see your own ride.':date(r.points[0].t)+' · '+escape(r.source)+' · '+escape(r.kind))+
 (demoMode?'<div class="card onboard"><strong>Ready for your first ride?</strong><p class="sub">Import your original Garmin ZIP or FIT file. The sample below is fictional; imported rides stay on your device.</p><button class="btn primary" data-import>Import my rides</button></div>':'')+(a.incomplete?'<div class="card note">Short recording — retained, but excluded from ride comparisons.</div>':'')+trailNameCard(r)+'<div class="hero"><div class="card hero-route"><div class="row"><div><h2>Route trace</h2><div class="tiny muted">GPS geometry · no basemap</div></div><span class="tag '+(demoMode?'demo':'')+'">'+label(r)+'</span></div><canvas id="route" aria-label="Ride GPS route"></canvas><button class="btn primary replay-launch" data-action="replay">▶ Animated ride replay</button></div><div class="card"><div class="row"><h2>Ride summary</h2><span class="tiny muted">'+date(r.points[0].t)+'</span></div><div class="kpis">'+kpi('Distance',dist(a.distance),du())+kpi('Elevation gain',elev(a.ascent),eu())+kpi('Elapsed time',time(a.elapsed),'h:mm')+kpi('Average HR',present(a.avgHR),'bpm')+'</div><div class="note">'+escape(a.ascentSource)+' · '+(a.timer!==null?'Watch timer '+time(a.timer):'Timer not available')+'</div></div></div>'+
@@ -37,7 +37,7 @@ trailPanels(r)+'<h2 class="section-title">Additional ride metrics</h2><div class
 }
 function metric(name,value,unit,desc){return '<div class="card metric"><h3>'+name+'</h3><div class="value">'+value+' <span class="unit">'+unit+'</span></div><div class="tiny muted">'+desc+'</div></div>'}
 function coverage(name,n){return '<div class="coverage"><label>'+name+'</label><div class="track"><b style="width:'+Math.round(n)+'%"></b></div><span>'+Math.round(n)+'%</span></div>'}
-function rideList(){main.innerHTML=title('Ride history','Your rides',rides.length?'Imported activities are stored only in this browser.':'No real activities imported yet. Two synthetic rides are shown for testing.')+'<div class="controls"><button class="btn primary" data-import>＋ Import FIT or ZIP</button><button class="btn ghost" data-action="units">'+(units==='imperial'?'Units: mi / ft':'Units: km / m')+'</button></div>'+all().map(r=>{let a=analyze(r);return '<div class="row tile"><button class="ride-button" style="background:none;border:0;padding:0" data-open="'+escape(r.id)+'"><div class="ride-left"><div class="bike-box">♧</div><div><strong>'+escape(rideName(r))+'</strong><div class="small muted">'+date(r.points[0].t)+' · '+label(r)+(a.incomplete?' · Short recording':'')+'</div></div></div><div class="right"><strong>'+dist(a.distance)+' '+du()+'</strong><div class="tiny muted">'+elev(a.ascent)+' '+eu()+' ↑</div></div></button>'+(r.origin!=='demo'?'<button class="btn ghost danger" data-delete="'+escape(r.id)+'" aria-label="Delete ride">×</button>':'')+'</div>'}).join('');}
+function rideList(){main.innerHTML=title('Ride history','Your rides',rides.length?'Imported activities are stored only in this browser.':'No real activities imported yet. Two synthetic rides are shown for testing.')+'<div class="controls"><button class="btn primary" data-import>＋ Import FIT or ZIP</button><button class="btn ghost" data-action="units">'+(units==='imperial'?'Units: mi / ft':'Units: km / m')+'</button></div>'+bulkNameCard()+all().map(r=>{let a=analyze(r);return '<div class="row tile"><button class="ride-button" style="background:none;border:0;padding:0" data-open="'+escape(r.id)+'"><div class="ride-left"><div class="bike-box">♧</div><div><strong>'+escape(rideName(r))+'</strong><div class="small muted">'+date(r.points[0].t)+' · '+label(r)+' · '+escape(nameSource(r))+(a.incomplete?' · Short recording':'')+'</div></div></div><div class="right"><strong>'+dist(a.distance)+' '+du()+'</strong><div class="tiny muted">'+elev(a.ascent)+' '+eu()+' ↑</div></div></button>'+(r.origin!=='demo'?'<button class="btn ghost danger" data-delete="'+escape(r.id)+'" aria-label="Delete ride">×</button>':'')+'</div>'}).join('');}
 let compareA='',compareB='';
 function compare(){let rr=all().filter(r=>!shortRide(r));compareA=rr.some(r=>r.id===compareA)?compareA:rr[0]?.id;compareB=rr.some(r=>r.id===compareB)?compareB:rr[1]?.id;let a=rr.find(r=>r.id===compareA),b=rr.find(r=>r.id===compareB);main.innerHTML=title('Side by side','Compare rides','Select two rides of the same route and bike type for a meaningful comparison.')+(rr.length<2?'<div class="empty">Import at least two rides to compare.</div>':'<div class="controls"><select id="compareA" aria-label="First ride">'+opts(rr,compareA)+'</select><select id="compareB" aria-label="Second ride">'+opts(rr,compareB)+'</select></div>'+(a&&b?'<div class="card"><h2>Elevation profiles</h2><div class="tiny muted">Altitude ('+eu()+')</div><canvas id="compareChart" class="profile" aria-label="Comparison profile"></canvas><div class="legend"><span><i class="dot" style="background:var(--accent)"></i>First ride</span><span><i class="dot" style="background:var(--blue)"></i>Second ride</span></div><p class="note">Distance-aligned only; this does not match trail sections.</p></div><h2 class="section-title">Ride metrics</h2>'+comparison(a,b):''));}
 function opts(rr,id){return rr.map(r=>'<option value="'+escape(r.id)+'" '+(r.id===id?'selected':'')+'>'+escape(rideName(r)+' · '+date(r.points[0].t))+'</option>').join('')}
@@ -68,18 +68,19 @@ let importBusy=false, syncBusy=false, syncStatus='', connection=loadConnection()
 async function importFiles(files){if(importBusy||syncBusy){toast('A sync or import is in progress. Try again shortly.');return;}importBusy=true;let inserted=0,skipped=0,errors=[];for(const f of files){try{if(f.size>60e6)throw Error('File too large (60 MB limit).');for(let entry of await extractFiles(await f.arrayBuffer(),f.name)){let r=parseFIT(entry.bytes,entry.name);if(r.kind==='Other'){skipped++;continue;}if(rides.some(x=>x.id===r.id||Math.abs(x.points[0].t-r.points[0].t)<8&&Math.abs((x.session?.dist??x.points.at(-1).d)-(r.session?.dist??r.points.at(-1).d))<40)){skipped++;continue;}if(r.kind==='Review'){let choice=await askReview(r);if(choice==='skip'){skipped++;continue;}r.kind=choice;}await save(r);selected=r.id;inserted++;}}catch(e){errors.push(f.name+': '+e.message);}}
  importBusy=false;fileInput.value='';if(inserted)selected=rides[0].id;go(inserted?'Home':page);toast(inserted+' imported · '+skipped+' skipped'+(errors.length?' · '+errors.join(' | '):''));}
 function sameRide(r){return rides.find(x=>x.id===r.id||Math.abs(x.points[0].t-r.points[0].t)<8&&Math.abs((x.session?.dist??x.points.at(-1).d)-(r.session?.dist??r.points.at(-1).d))<40);}
-async function syncGarmin({manual=false}={}){
+async function syncGarmin({manual=false,stay=false}={}){
  if(!connection||importBusy||syncBusy)return;
  if(!navigator.onLine){if(manual)toast('No internet connection.');return;}
  if(!manual&&(document.visibilityState!=='visible'||Date.now()-lastAttempt<POLL_MS))return;
  const cfg=connection,gen=generation; syncBusy=true;lastAttempt=Date.now();syncStatus='Checking Garmin Connect…';if(page==='Sources')render();
- let added=0, skipped=0, failures=[];
+ let added=0, skipped=0, renamed=0, failures=[];
  try{
    const list=await listActivities(cfg);
    if(gen!==generation)return;
    for(const a of list){
      if(gen!==generation)break;
-     if(rides.some(r=>r.garminActivityId===a.id)){skipped++;continue;}
+     const stored=rides.find(r=>r.garminActivityId===a.id);
+     if(stored){if(a.name&&stored.garminName!==a.name){stored.garminName=a.name;renamed++;if(storageOK)try{await transact('readwrite',s=>s.put(stored));}catch{storageOK=false;}}skipped++;continue;}
      try{
        const f=await downloadActivity(cfg,a);
        if(gen!==generation)break;
@@ -89,9 +90,9 @@ async function syncGarmin({manual=false}={}){
          const r=parseFIT(entry.bytes,entry.name);
          if(!['MTB','eMTB','Review'].includes(r.kind))continue;
          if(r.kind==='Review')r.kind=a.type;
-         r.garminActivityId=a.id;r.origin='garmin-sync';r.source='Garmin Connect';
+         r.garminActivityId=a.id;r.origin='garmin-sync';r.source='Garmin Connect';if(a.name)r.garminName=a.name;
          const existing=sameRide(r);
-         if(existing){existing.garminActivityId=a.id;if(storageOK)try{await transact('readwrite',s=>s.put(existing));}catch{storageOK=false;}skipped++;}
+         if(existing){existing.garminActivityId=a.id;if(a.name&&existing.garminName!==a.name){existing.garminName=a.name;renamed++;}if(storageOK)try{await transact('readwrite',s=>s.put(existing));}catch{storageOK=false;}skipped++;}
          else{await save(r);added++;}
          found=true;break;
        }
@@ -100,11 +101,11 @@ async function syncGarmin({manual=false}={}){
    }
    if(gen!==generation)return;
    cfg.lastSuccess=Date.now();if(!persistConnection(cfg))failures.push('Connection could not be remembered.');
-   syncStatus=added+' new ride'+(added===1?'':'s')+' · '+skipped+' already imported'+(failures.length?' · '+failures.length+' failed: '+failures[0]:'');
+   syncStatus=added+' new ride'+(added===1?'':'s')+' · '+skipped+' already imported'+(renamed?' · '+renamed+' Garmin names updated':'')+(failures.length?' · '+failures.length+' failed: '+failures[0]:'');
    if(!list.length)syncStatus='Connected. No explicitly labelled MTB rides found in recent Garmin cycling activity.';
-   if(added){if(page!=='Replay'||manual){selected=rides[0].id;if(manual)go('Home');else render();}}
+   if(added){if(page!=='Replay'||manual){if(!stay)selected=rides[0].id;if(manual&&!stay)go('Home');else render();}}else if(renamed&&page!=='Replay')render();
  }catch(e){if(gen===generation)syncStatus=e.message;}
- finally{syncBusy=false;if(gen===generation){if(page==='Sources')render();if(manual||added)toast(syncStatus);}}
+ finally{syncBusy=false;if(gen===generation){if(page==='Sources')render();else if(autoNames||batchActive)queueNaming();if(manual||added)toast(syncStatus);}}
 }
 async function connectGarmin(){
  if(syncBusy||importBusy)return;
@@ -119,40 +120,80 @@ function disconnectGarmin(){
 }
 function askReview(r){return new Promise(resolve=>{const dialog=$('#review');$('#reviewText').textContent=r.name+' · '+date(r.points[0].t);dialog.returnValue='skip';dialog.addEventListener('close',()=>resolve(dialog.returnValue||'skip'),{once:true});dialog.showModal();});}
 async function deleteRide(id){if(syncBusy||importBusy){toast('Wait for the active import or sync to finish.');return;}if(!confirm('Delete this imported ride from this browser?'))return;if(storageOK)try{await transact('readwrite',s=>s.delete(id));}catch{toast('Could not delete saved ride.');return;}rides=rides.filter(r=>r.id!==id);selected=null;render();}
-document.addEventListener('click',async e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.page)go(b.dataset.page);else if(b.dataset.action==='replay')go('Replay');else if(b.dataset.action==='identify')void identifyCurrent(true);else if(b.dataset.action==='autoNames')toggleAutoNames();else if(b.id==='importTop'||b.hasAttribute('data-import'))fileInput.click();else if(b.dataset.open)go('Home',b.dataset.open);else if(b.dataset.delete)deleteRide(b.dataset.delete);else if(b.dataset.action==='connect')await connectGarmin();else if(b.dataset.action==='sync')await syncGarmin({manual:true});else if(b.dataset.action==='disconnect')disconnectGarmin();else if(b.dataset.action==='units'){units=units==='imperial'?'metric':'imperial';try{localStorage.setItem('syber-units',units);}catch{}render();}else if(b.dataset.action==='clear'&&!syncBusy&&!importBusy&&confirm('Clear all imported rides from this browser?')){if(storageOK)try{await transact('readwrite',s=>s.clear());}catch{toast('Could not clear stored rides.');return;}rides=[];selected=null;render();}});
-document.addEventListener('change',e=>{if(e.target===fileInput)importFiles([...fileInput.files]);else if(e.target.id==='trendKind'){trendKind=e.target.value;render();}else if(e.target.id==='compareA'){compareA=e.target.value;render();}else if(e.target.id==='compareB'){compareB=e.target.value;render();}});
+document.addEventListener('click',async e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.page)go(b.dataset.page);else if(b.dataset.action==='replay')go('Replay');else if(b.dataset.action==='identify')void identifyCurrent(true);else if(b.dataset.action==='bulkNames')void beginBulkNaming();else if(b.dataset.action==='stopNames'){batchActive=false;batchStatus='Stopped. Existing names are kept.';render();}else if(b.dataset.action==='rename')void renameRide(current());else if(b.dataset.action==='resetName')void resetRideName(current());else if(b.dataset.action==='autoNames')toggleAutoNames();else if(b.id==='importTop'||b.hasAttribute('data-import'))fileInput.click();else if(b.dataset.open)go('Home',b.dataset.open);else if(b.dataset.delete)deleteRide(b.dataset.delete);else if(b.dataset.action==='connect')await connectGarmin();else if(b.dataset.action==='sync')await syncGarmin({manual:true});else if(b.dataset.action==='disconnect')disconnectGarmin();else if(b.dataset.action==='units'){units=units==='imperial'?'metric':'imperial';try{localStorage.setItem('syber-units',units);}catch{}render();}else if(b.dataset.action==='clear'&&!syncBusy&&!importBusy&&confirm('Clear all imported rides from this browser?')){if(storageOK)try{await transact('readwrite',s=>s.clear());}catch{toast('Could not clear stored rides.');return;}rides=[];selected=null;render();}});
+document.addEventListener('change',e=>{if(e.target===fileInput)importFiles([...fileInput.files]);else if(e.target.id==='namePreference'){namePreference=e.target.value;try{localStorage.setItem('syber-name-priority',namePreference);}catch{}render();}else if(e.target.id==='trendKind'){trendKind=e.target.value;render();}else if(e.target.id==='compareA'){compareA=e.target.value;render();}else if(e.target.id==='compareB'){compareB=e.target.value;render();}});
 
-function rideName(r){return r.trailMatch?.title||r.name;}
-let autoNames=false,namingBusy=false,lastNameAttempt=0,namingStatus='',namingRideId='',trendKind='MTB';const nameAttempts=new Set();let namingTimer=0;
-try{autoNames=localStorage.getItem('syber-auto-trails')==='yes';}catch{}
+function rideName(r){return rideTitle(r,namePreference).name;}
+function nameSource(r){return rideTitle(r,namePreference).source;}
+let namePreference='trail',batchActive=false,batchTotal=0,batchDone=0,batchFound=0,batchFailed=0,batchStatus='',autoNames=false,namingBusy=false,lastNameAttempt=0,namingStatus='',namingRideId='',trendKind='MTB';const nameAttempts=new Set();let namingTimer=0;
+try{autoNames=localStorage.getItem('syber-auto-trails')==='yes';const p=localStorage.getItem('syber-name-priority');if(['trail','garmin','location'].includes(p))namePreference=p;}catch{}
+const namingConsent='To identify trails, SyberMTB requests public GIS map data (coarse regional map areas from official regional GIS, USGS, USDA, U.S. Census Bureau or OpenStreetMap). It compares your GPS track on your device. No activity file, detailed GPS trace, health data, or Garmin key is sent to map providers.';
+function preferenceControl(){return '<label class="tiny muted" for="namePreference">Ride title priority</label><select id="namePreference" aria-label="Ride title priority">'+[['trail','Mapped trail / park first'],['garmin','Garmin Connect name first'],['location','Park / location first']].map(([v,l])=>'<option value="'+v+'" '+(v===namePreference?'selected':'')+'>'+l+'</option>').join('')+'</select>';}
+function bulkNameCard(){
+ if(!rides.length)return '';
+ const found=rides.filter(r=>nameSource(r)!=='Date fallback').length;
+ return '<div class="card bulk-names"><h2>Ride names</h2><div class="tiny muted">'+found+' of '+rides.length+' rides have a mapped, Garmin or custom title.</div><div class="name-settings">'+preferenceControl()+'</div><div class="controls"><button class="btn primary" data-action="bulkNames" '+(batchActive?'disabled':'')+'>Identify &amp; name all rides</button><button class="btn ghost" data-action="autoNames">Auto: '+(autoNames?'On':'Off')+'</button>'+(batchActive?'<button class="btn ghost" data-action="stopNames">Stop after current ride</button>':'')+'</div>'+(batchActive?'<div class="bar"><div style="width:'+100*batchDone/Math.max(1,batchTotal)+'%;background:var(--accent)"></div></div>':'')+'<p class="note">'+escape(batchStatus||'Uses the best available trail, park or Garmin name. Original filenames are retained in ride details.')+'</p></div>';
+}
 function toggleAutoNames(){
- if(!autoNames&&!confirm('Automatically identify trails for your imported and synced rides while the app is open? A coarse map area will be sent to the OpenStreetMap Overpass provider. GPS matching happens on this device; your FIT file and Garmin key are not sent.'))return;
+ if(!autoNames&&!confirm('Automatically identify and name synced rides? '+namingConsent))return;
  autoNames=!autoNames;try{localStorage.setItem('syber-auto-trails',autoNames?'yes':'no');}catch{}render();
 }
+async function beginBulkNaming(){
+ if(batchActive||namingBusy)return;
+ if(!navigator.onLine){toast('Connect to the internet to identify mapped trails.');return;}
+ if(!confirm('Identify and name all saved rides? '+namingConsent))return;
+ nameAttempts.clear();batchActive=true;batchDone=batchFound=batchFailed=0;
+ batchTotal=rides.filter(r=>trailBounds(r)).length;batchStatus='Preparing '+batchTotal+' GPS rides…';render();
+ // Normal Garmin metadata is obtained by the existing authorized sync.
+ if(connection&&!syncBusy&&!importBusy){await syncGarmin({manual:true,stay:true});if(!batchActive)return;batchTotal=rides.filter(r=>trailBounds(r)).length;render();}
+ if(!batchTotal){batchActive=false;batchStatus='No usable GPS records; Garmin or date titles are still available.';render();}
+}
 function queueNaming(){
- clearTimeout(namingTimer);if(!autoNames||namingBusy||nameAttempts.size>=12||document.visibilityState!=='visible'||!navigator.onLine||!['Home','Rides','Trends'].includes(page))return;
- const rr=[current(),...rides].filter(r=>r.origin!=='demo'&&!shortRide(r)&&!r.trailMatch&&!nameAttempts.has(r.id)&&trailBounds(r));if(!rr.length)return;
- namingTimer=setTimeout(()=>{if(autoNames&&document.visibilityState==='visible'&&navigator.onLine&&['Home','Rides','Trends'].includes(page))void identifyCurrent(false,rr[0]);},Math.max(50,10050-(Date.now()-lastNameAttempt)));
+ clearTimeout(namingTimer);if(namingBusy||syncBusy||importBusy||(!autoNames&&!batchActive)||document.visibilityState!=='visible'||!navigator.onLine||!['Home','Rides','Trends'].includes(page))return;
+ const eligible=r=>r.origin!=='demo'&&trailBounds(r)&&!nameAttempts.has(r.id)&&(batchActive||r.trailMatch?.version!==NAMING_VERSION);
+ const rr=[current(),...rides].filter(eligible);
+ if(!rr.length){
+  if(batchActive){batchActive=false;batchStatus='Finished: '+batchFound+' mapped rides · '+batchFailed+' lookup failures · '+(batchDone-batchFound-batchFailed)+' without a confident map match. Garmin or date titles remain available.';render();}
+  return;
+ }
+ if(!batchActive&&nameAttempts.size>=12)return;
+ namingTimer=setTimeout(()=>{if((autoNames||batchActive)&&document.visibilityState==='visible'&&navigator.onLine&&['Home','Rides','Trends'].includes(page))void identifyCurrent(false,rr[0]);},Math.max(50,10050-(Date.now()-lastNameAttempt)));
 }
+async function renameRide(r){
+ if(r.origin==='demo')return;const v=prompt('Custom ride name (maintained even after automatic updates):',rideName(r));if(v===null)return;const name=cleanName(v);if(!name){toast('Enter a nonempty ride name.');return;}r.manualName=name;await persistName(r);render();
+}
+async function resetRideName(r){if(!r.manualName)return;delete r.manualName;await persistName(r);render();}
+async function persistName(r){if(storageOK)try{await transact('readwrite',st=>st.put(r));}catch{toast('Name could not be saved permanently.');}}
 function trailNameCard(r){
- if(r.origin==='demo'||shortRide(r))return '';
+ if(r.origin==='demo')return '';
  const result=r.trailMatch;
- return '<div class="card trail-name"><div class="row"><div><h2>Detected trails</h2><div class="tiny muted">'+(result?.title?'Estimated from mapped trail geometry':result?'No confident ride title detected':'Name this ride from mapped trails')+'</div></div><button class="btn ghost" data-action="autoNames">Auto: '+(autoNames?'On':'Off')+'</button></div>'+
- (result?.names?.length?'<div class="trail-list">'+result.names.map(x=>'<div class="row"><strong>'+escape(x.name)+'</strong><span>'+dist(x.metres)+' '+du()+' · '+present(x.share*100)+'%</span></div>').join('')+'</div>':'')+
- (result?'<p class="note">Matched GPS distance: '+present(result.coverage*100)+'%. Original ride: '+escape(r.name)+'. Names are estimates; unmapped and ambiguous trail sections remain unnamed.</p>':'<p class="note">Find named paths near your GPS track. Nearby paths can be ambiguous; unmatched rides retain their original title.</p>')+
- '<div class="controls"><button class="btn ghost" data-action="identify" '+(namingBusy?'disabled':'')+'>'+(namingBusy?'Identifying…':result?'Check again':'Identify trails')+'</button></div><p class="tiny muted">'+escape(namingRideId===r.id?namingStatus:namingBusy?'Identifying another ride…':'')+'</p><div class="tiny muted">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · ODbL</div></div>';
+ return '<div class="card trail-name"><div class="row"><div><h2>Detected trails &amp; ride name</h2><div class="tiny muted">Title source: '+escape(nameSource(r))+'</div></div><button class="btn ghost" data-action="autoNames">Auto: '+(autoNames?'On':'Off')+'</button></div>'+
+ (result?.location?'<div class="trail-location"><strong>'+escape(result.location)+'</strong><div class="tiny muted">'+escape(result.locationSource||result.source||'Mapped location')+'</div></div>':'')+
+ (result?.names?.length?'<div class="trail-list">'+result.names.map(x=>'<div class="row"><div><strong>'+escape(x.name)+'</strong><div class="tiny muted">'+escape(x.source||result.source||'OpenStreetMap')+'</div></div><span>'+dist(x.metres)+' '+du()+' · '+present(x.share*100)+'%</span></div>').join('')+'</div>':'')+
+ (result?'<p class="note">Matched GPS distance: '+present(result.coverage*100)+'%. '+escape(result.warning||'Nearby paths may be ambiguous; unmapped sections remain unnamed.')+'</p>':'<p class="note">Match your recorded route to named public trail geometry, not just the nearest trailhead.</p>')+
+ (r.garminName?'<div class="tiny muted">Garmin Connect: '+escape(r.garminName)+'</div>':'')+
+ '<div class="tiny muted">Original file: '+escape(r.name)+'</div><div class="name-settings">'+preferenceControl()+'</div>'+
+ '<div class="controls"><button class="btn primary" data-action="identify" '+(namingBusy||!trailBounds(r)?'disabled':'')+'>'+(namingBusy?'Identifying…':result?'Check again':'Identify trails')+'</button><button class="btn ghost" data-action="rename">Rename manually</button>'+(r.manualName?'<button class="btn ghost" data-action="resetName">Use automatic title</button>':'')+'<button class="btn ghost" data-page="Rides">Name all rides</button></div><p class="tiny muted">'+escape(namingRideId===r.id?namingStatus:namingBusy?'Identifying another ride…':'')+'</p><div class="tiny muted">Map data: USGS, USDA Forest Service, U.S. Census Bureau, regional public GIS and © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · ODbL</div></div>';
 }
-async function identifyCurrent(manual,r=current()){if(r.origin==='demo'||shortRide(r)||namingBusy||!manual&&(r.trailMatch||nameAttempts.has(r.id)||!navigator.onLine))return;
- if(Date.now()-lastNameAttempt<10000){if(manual)toast('Please wait a few seconds before another trail lookup.');return;}
- if(!manual&&!autoNames)return;
- const bounds=trailBounds(r);if(!bounds){if(manual)toast('Not enough GPS or ride area is too large.');return;}
- if(manual&&!autoNames&&!confirm('Identify trails using OpenStreetMap? A coarse map area, not the ride file or GPS trace, is requested from the map provider.'))return;
- namingBusy=true;namingRideId=r.id;nameAttempts.add(r.id);lastNameAttempt=Date.now();namingStatus='Looking up named paths…';if(page==='Home')render();
- try{const ways=await fetchTrailWays(bounds);if(!rides.includes(r))return;r.trailMatch=matchTrailNames(r,ways);
-  if(storageOK)try{await transact('readwrite',st=>st.put(r));}catch{toast('Trail names could not be saved permanently.');}
-  namingStatus=r.trailMatch.title?'Trail name detected.':'No confident name; original ride title retained.';
- }catch(e){namingStatus=e.message||'Trail lookup unavailable.';if(manual)toast(namingStatus);}
- finally{namingBusy=false;if(['Home','Rides','Trends'].includes(page))render();else queueNaming();}
+async function identifyCurrent(manual,r=current()){
+ if(r.origin==='demo'||namingBusy||syncBusy||importBusy||!rides.includes(r)||!manual&&(nameAttempts.has(r.id)||!navigator.onLine))return;
+ if(!manual&&!autoNames&&!batchActive)return;
+ if(!trailBounds(r)){if(manual)toast('Not enough GPS for automatic trail lookup.');return;}
+ if(manual&&!autoNames&&!batchActive&&!confirm('Identify named trails? '+namingConsent))return;
+ if(Date.now()-lastNameAttempt<2000){if(manual)toast('Please wait a few seconds.');return;}
+ const inBatch=batchActive;
+ namingBusy=true;namingRideId=r.id;nameAttempts.add(r.id);lastNameAttempt=Date.now();namingStatus='Looking up named trails…';if(page==='Home'||page==='Rides')render();
+ try{
+  const result=await identifyRide(r,fetch,x=>{namingStatus=x;if(inBatch)batchStatus='Ride '+(batchDone+1)+' of '+batchTotal+' · '+x;if(['Home','Rides'].includes(page))render();});
+  if(!rides.includes(r))return;
+  // Never downgrade a previous confident result due to a partial service response.
+  if(!result.partial||!r.trailMatch?.title||result.title)r.trailMatch=result;
+  await persistName(r);
+  const mapped=!!(r.trailMatch.title||r.trailMatch.location);
+  if(inBatch&&mapped)batchFound++;
+  namingStatus=mapped?'Matched mapped trails or location.':'No confident match; Garmin or date title retained.';
+ }catch(e){if(inBatch)batchFailed++;namingStatus=e.message||'Map lookup unavailable.';if(manual)toast(namingStatus);}
+ finally{if(inBatch){batchDone++;if(batchActive)batchStatus='Processed '+batchDone+' of '+batchTotal+' · '+batchFound+' mapped · '+batchFailed+' lookup failures';}namingBusy=false;if(['Home','Rides','Trends'].includes(page))render();else queueNaming();}
 }
 function signed(n){return Number.isFinite(n)?(n>0?'+':'')+present(n,1):'—';}
 function trailPanels(r){
@@ -188,6 +229,6 @@ window.addEventListener('resize',()=>requestAnimationFrame(drawAll));try{db=awai
 if(Array.isArray(window.__SYBER_IMPORT)){const incoming=window.__SYBER_IMPORT;delete window.__SYBER_IMPORT;try{await importFiles(incoming.map(f=>new File([Uint8Array.from(atob(f.b64),x=>x.charCodeAt(0))],f.name)));}catch(e){toast('Could not read selected files: '+e.message);}}
 
 if(connection)void syncGarmin();
-window.addEventListener('online',()=>{void syncGarmin();if(autoNames)queueNaming();});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){void syncGarmin();if(autoNames)queueNaming();}});
+window.addEventListener('online',()=>{void syncGarmin();if(autoNames||batchActive)queueNaming();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){void syncGarmin();if(autoNames||batchActive)queueNaming();}});
 setInterval(()=>void syncGarmin(),60000);
