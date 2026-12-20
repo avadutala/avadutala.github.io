@@ -186,3 +186,6 @@ html.pull-refresh-home,html.pull-refresh-home body{overscroll-behavior-y:contain
 .mobile-layout .dashboard-tools{flex-direction:column;align-items:flex-end}
 .mobile-layout .home-sync-button{font-size:12px;padding:8px 10px}
 @media(prefers-reduced-motion:reduce){.mobile-layout main{transition:none}#pullRefresh.refreshing:before{animation:none}}
+
+/* SyberMTB shared brand icon */
+.syber-brand-mark{object-fit:contain;display:block;border-radius:9px;flex:none;padding:0}
