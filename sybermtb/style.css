@@ -4,3 +4,5 @@
 
 @media(max-width:620px){.top{height:calc(66px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}.bottom button{font-size:13px}.onboard .sub{margin:8px 0 12px}.brand small{font-size:10px}}
 .onboard{margin:0 0 18px}.onboard .sub{margin:8px 0 14px}.ride-left strong{overflow-wrap:anywhere}.tag{font-size:12px}.kpi small{font-size:14px}.tiny{font-size:13px}
+
+.garmin-sync{margin-bottom:16px}.sync-fields{display:grid;gap:7px;margin:14px 0}.sync-fields>input{width:100%;min-width:0;background:var(--panel);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:12px;font-size:16px}.sync-fields>label{font-size:14px;color:var(--muted)}.check-line{display:flex;align-items:center;gap:9px;margin:5px 0}.check-line input{accent-color:var(--accent);width:19px;height:19px}.sync-fields .note{margin:0 0 4px}.sync-buttons{margin:14px 0 0}.sync-fields>input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

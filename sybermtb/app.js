@@ -1,3 +1,4 @@
+import {POLL_MS,validRelay,validCode,loadConnection,persistConnection,listActivities,downloadActivity} from './garmin.js';
 import {parseFIT,extractFiles,analyze,demoRide,present,buildRide,shortRide,routeOverlap} from './engine.js';
 const $=q=>document.querySelector(q),main=$('#main'),fileInput=$('#files'),demo=[demoRide(),demoRide(1)];let rides=[],page='Home',selected=null,reviewRide=null,units=readUnits(),db,storageOK=true;
 function readUnits(){try{return localStorage.getItem('syber-units')||'imperial';}catch{return 'imperial';}}
@@ -38,10 +39,17 @@ let compareA='',compareB='';
 function compare(){let rr=all().filter(r=>!shortRide(r));compareA=rr.some(r=>r.id===compareA)?compareA:rr[0]?.id;compareB=rr.some(r=>r.id===compareB)?compareB:rr[1]?.id;let a=rr.find(r=>r.id===compareA),b=rr.find(r=>r.id===compareB);main.innerHTML=title('Side by side','Compare rides','Select two rides of the same route and bike type for a meaningful comparison.')+(rr.length<2?'<div class="empty">Import at least two rides to compare.</div>':'<div class="controls"><select id="compareA" aria-label="First ride">'+opts(rr,compareA)+'</select><select id="compareB" aria-label="Second ride">'+opts(rr,compareB)+'</select></div>'+(a&&b?'<div class="card"><h2>Elevation profiles</h2><div class="tiny muted">Altitude ('+eu()+')</div><canvas id="compareChart" class="profile" aria-label="Comparison profile"></canvas><div class="legend"><span><i class="dot" style="background:var(--accent)"></i>First ride</span><span><i class="dot" style="background:var(--blue)"></i>Second ride</span></div><p class="note">Distance-aligned only; this does not match trail sections.</p></div><h2 class="section-title">Ride metrics</h2>'+comparison(a,b):''));}
 function opts(rr,id){return rr.map(r=>'<option value="'+escape(r.id)+'" '+(r.id===id?'selected':'')+'>'+escape(r.name+' · '+date(r.points[0].t))+'</option>').join('')}
 function comparison(a,b){let x=analyze(a),y=analyze(b),overlap=routeOverlap(a,b);return (overlap?'<div class="card"><h2>Route proximity</h2><div class="kpis">'+kpi('First near second',present(overlap.a),'%')+kpi('Second near first',present(overlap.b),'%')+'</div><p class="note">50 m checkpoints within 65 m of the other ride. Not directional or exact trail matches; adjacent trails may overlap.</p></div>':'')+'<div class="card">'+[['Distance',dist(x.distance)+' '+du(),dist(y.distance)+' '+du()],['Ascent',elev(x.ascent)+' '+eu(),elev(y.ascent)+' '+eu()],['Elapsed time',time(x.elapsed),time(y.elapsed)],['Mean HR',present(x.avgHR)+' bpm',present(y.avgHR)+' bpm'],['Climbing rate',present(x.vam)+' m/h',present(y.vam)+' m/h'],['Garmin Grit',present(x.grit,1),present(y.grit,1)],['Garmin Flow',present(x.flow,2),present(y.flow,2)],['Est. moving time',time(x.moving),time(y.moving)],['Descent speed',speed(x.descSpeed)+' '+su(),speed(y.descSpeed)+' '+su()]].map(([k,v,w])=>'<div style="margin:15px 0"><div class="small muted" style="margin-bottom:6px">'+k+'</div><div class="comparison"><div><strong>'+v+'</strong></div><div><strong>'+w+'</strong></div></div></div>').join('')+'</div>'}
+function garminCard(){
+ const connected=!!connection, verified=connected&&connection.lastSuccess>0;
+ return '<div class="card garmin-sync"><div class="row wrap"><div><h2>Garmin Connect</h2><p class="small muted">Personal sync · Instinct 2X and other Garmin devices</p></div><span class="tag '+(verified?'':'demo')+'">'+(verified?'Connected':syncBusy?'Checking…':'Not connected')+'</span></div><div class="rule"></div>'+
+ (connected?'<p class="small muted">Auto-sync at launch and every 15 minutes while SyberMTB is open. Last check: '+(connection.lastSuccess?escape(new Date(connection.lastSuccess).toLocaleString()):'Not yet checked')+'</p><div class="controls sync-buttons"><button class="btn primary" data-action="sync" '+(syncBusy?'disabled':'')+'>'+(syncBusy?'Syncing…':'Sync now')+'</button><button class="btn ghost" data-action="disconnect">Disconnect</button></div>':
+ '<p class="small muted">Connect your own private Garmin relay. Your Garmin Personal API key stays in the relay’s encrypted secret settings, not in this app.</p><div class="sync-fields"><label for="relayURL">Private relay URL</label><input id="relayURL" type="url" placeholder="https://your-relay.your-name.workers.dev" autocapitalize="off" spellcheck="false" autocomplete="off"><label for="pairCode">Private pairing code</label><input id="pairCode" type="password" placeholder="Your separate relay pairing code" autocomplete="off"><label class="check-line"><input type="checkbox" id="rememberPair"> Remember connection for auto-sync on future launches</label><p class="note">The pairing code grants access to your MTB activity data and is saved in browser storage if remembered. Use only your own relay. Do not enter your Garmin API key here.</p></div><button class="btn primary" data-action="connect" '+(syncBusy?'disabled':'')+'>Connect &amp; sync</button>')+
+ '<p class="note" role="status">'+escape(syncStatus||'Personal test only. Sync requires Garmin Connect and an internet connection; no background sync when the app is closed.')+'</p></div>';
+}
 function sources(){main.innerHTML=title('Data connections','Sources & settings','Import rides privately, then view your history offline.')+'<div class="card"><h2>Install on iPhone</h2><p class="small muted">Open this page in Safari, choose Share, then Add to Home Screen. Enable Open as Web App and tap Add. Reopen from the new SyberMTB icon and import your rides there.</p><div class="note" id="offlineStatus">App files are cached after the first successful online visit, if supported. Your saved ride history remains device-local.</div></div>'+
-'<div class="card"><div class="row"><div><h2>Garmin FIT import</h2><p class="small muted">Import original files exported from Garmin Connect.</p></div><span class="tag">Available</span></div><div class="rule"></div><button class="btn primary" data-import>＋ Import FIT or ZIP</button> <a class="small" href="https://connect.garmin.com/" target="_blank" rel="noopener">Open Garmin Connect</a><div class="note">The file is decoded locally on this device. No activity file or API key is sent to our server.</div></div>'+
-'<h2 class="section-title">Automatic sync integrations</h2><div class="sources-grid">'+source('G','Garmin Connect','Personal API file export was verified with Instinct 2X. Direct web sync is not enabled; use original FIT/ZIP exports. No API key is requested by the web app.')+source('♥','Apple Health','Native iOS HealthKit permission and workout import planned.')+source('F','Google / Fitbit','Supported cloud authorization and cycling activity filtering planned.')+source('W','Wear OS / Android','Cloud integrations or a companion bridge, depending on device.')+'</div>'+
-'<h2 class="section-title">Preferences</h2><div class="card"><div class="row"><div><strong>Display units</strong><div class="small muted">Distance, ascent and speed</div></div><button class="btn ghost" data-action="units">'+(units==='imperial'?'mi / ft':'km / m')+'</button></div><div class="rule"></div><div class="row"><div><strong>Local storage</strong><div class="small muted">'+(storageOK?'Saved in this browser':'Session only')+' · '+rides.length+' imported rides</div></div><button class="btn ghost danger" data-action="clear">Clear rides</button></div><p class="note">This is an installable web app, not an App Store binary. Its local storage can be cleared by iOS; keep your original FIT/ZIP files. No uploaded activities or Garmin keys are hosted here.</p></div>';}
+'<div class="card"><div class="row"><div><h2>Garmin FIT import</h2><p class="small muted">Import original files exported from Garmin Connect.</p></div><span class="tag">Available</span></div><div class="rule"></div><button class="btn primary" data-import>＋ Import FIT or ZIP</button> <a class="small" href="https://connect.garmin.com/" target="_blank" rel="noopener">Open Garmin Connect</a><div class="note">Manually imported files are decoded locally on this device. Your optional personal Garmin relay retrieves original files directly from Garmin.</div></div>'+
+'<h2 class="section-title">Automatic sync integrations</h2>'+garminCard()+'<div class="sources-grid">'+source('♥','Apple Health','Native iOS HealthKit permission and workout import planned.')+source('F','Google / Fitbit','Supported cloud authorization and cycling activity filtering planned.')+source('W','Wear OS / Android','Cloud integrations or a companion bridge, depending on device.')+'</div>'+
+'<h2 class="section-title">Preferences</h2><div class="card"><div class="row"><div><strong>Display units</strong><div class="small muted">Distance, ascent and speed</div></div><button class="btn ghost" data-action="units">'+(units==='imperial'?'mi / ft':'km / m')+'</button></div><div class="rule"></div><div class="row"><div><strong>Local storage</strong><div class="small muted">'+(storageOK?'Saved in this browser':'Session only')+' · '+rides.length+' imported rides</div></div><button class="btn ghost danger" data-action="clear">Clear rides</button></div><p class="note">This is an installable web app, not an App Store binary. Its local storage can be cleared by iOS; keep your original FIT/ZIP files. The public website contains no Garmin keys or ride files. If connected, the personal relay streams files from Garmin; ride history is stored on your device.</p></div>';}
 function source(icon,name,desc){return '<div class="card source-card"><div class="source-icon">'+icon+'</div><div class="source-copy"><strong>'+name+'</strong><p class="small muted">'+desc+'</p><span class="tag demo">Not connected</span></div></div>';}
 function canvas(el){if(!el)return null;const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return null;const dpr=Math.min(2,window.devicePixelRatio||1);el.width=w*dpr;el.height=h*dpr;const c=el.getContext('2d');c.scale(dpr,dpr);return {c,w,h};}
 function message(c,w,h,t){c.fillStyle='#9db0a5';c.font='14px system-ui';c.textAlign='center';c.fillText(t,w/2,h/2);}
@@ -53,12 +61,67 @@ function drawChart(el,r,field,other=null){const box=canvas(el);if(!box)return;co
  for(let i=0;i<=3;i++){c.textAlign=i===0?'left':i===3?'right':'center';let v=length*i/3;c.fillText(dist(v)+' '+du(),x(v),h-9);}
  data.forEach((p,i)=>{if(p.length<2)return;c.beginPath();p.forEach(([a,b],j)=>j?c.lineTo(x(a),y(b)):c.moveTo(x(a),y(b)));c.strokeStyle=i?'#75c7f6':field==='hr'?'#e9ac6b':'#bbf86b';c.lineWidth=2.4;c.lineJoin='round';c.stroke();});}
 function drawAll(){let r=current();if(page==='Home'){drawRoute($('#route'),r);drawChart($('#elevation'),r,'alt');drawChart($('#heart'),r,'hr');drawChart($('#grit'),r,'grit');drawChart($('#flow'),r,'flow');}if(page==='Compare'){let a=all().find(r=>r.id===compareA),b=all().find(r=>r.id===compareB);if(a&&b)drawChart($('#compareChart'),a,'alt',b);}}
-let importBusy=false;
-async function importFiles(files){if(importBusy)return;importBusy=true;let inserted=0,skipped=0,errors=[];for(const f of files){try{if(f.size>60e6)throw Error('File too large (60 MB limit).');for(let entry of await extractFiles(await f.arrayBuffer(),f.name)){let r=parseFIT(entry.bytes,entry.name);if(r.kind==='Other'){skipped++;continue;}if(rides.some(x=>x.id===r.id||Math.abs(x.points[0].t-r.points[0].t)<8&&Math.abs((x.session?.dist??x.points.at(-1).d)-(r.session?.dist??r.points.at(-1).d))<40)){skipped++;continue;}if(r.kind==='Review'){let choice=await askReview(r);if(choice==='skip'){skipped++;continue;}r.kind=choice;}await save(r);selected=r.id;inserted++;}}catch(e){errors.push(f.name+': '+e.message);}}
+let importBusy=false, syncBusy=false, syncStatus='', connection=loadConnection(), lastAttempt=0, generation=0;
+async function importFiles(files){if(importBusy||syncBusy){toast('A sync or import is in progress. Try again shortly.');return;}importBusy=true;let inserted=0,skipped=0,errors=[];for(const f of files){try{if(f.size>60e6)throw Error('File too large (60 MB limit).');for(let entry of await extractFiles(await f.arrayBuffer(),f.name)){let r=parseFIT(entry.bytes,entry.name);if(r.kind==='Other'){skipped++;continue;}if(rides.some(x=>x.id===r.id||Math.abs(x.points[0].t-r.points[0].t)<8&&Math.abs((x.session?.dist??x.points.at(-1).d)-(r.session?.dist??r.points.at(-1).d))<40)){skipped++;continue;}if(r.kind==='Review'){let choice=await askReview(r);if(choice==='skip'){skipped++;continue;}r.kind=choice;}await save(r);selected=r.id;inserted++;}}catch(e){errors.push(f.name+': '+e.message);}}
  importBusy=false;fileInput.value='';if(inserted)selected=rides[0].id;go(inserted?'Home':page);toast(inserted+' imported · '+skipped+' skipped'+(errors.length?' · '+errors.join(' | '):''));}
+function sameRide(r){return rides.find(x=>x.id===r.id||Math.abs(x.points[0].t-r.points[0].t)<8&&Math.abs((x.session?.dist??x.points.at(-1).d)-(r.session?.dist??r.points.at(-1).d))<40);}
+async function syncGarmin({manual=false}={}){
+ if(!connection||importBusy||syncBusy)return;
+ if(!navigator.onLine){if(manual)toast('No internet connection.');return;}
+ if(!manual&&(document.visibilityState!=='visible'||Date.now()-lastAttempt<POLL_MS))return;
+ const cfg=connection,gen=generation; syncBusy=true;lastAttempt=Date.now();syncStatus='Checking Garmin Connect…';if(page==='Sources')render();
+ let added=0, skipped=0, failures=[];
+ try{
+   const list=await listActivities(cfg);
+   if(gen!==generation)return;
+   for(const a of list){
+     if(gen!==generation)break;
+     if(rides.some(r=>r.garminActivityId===a.id)){skipped++;continue;}
+     try{
+       const f=await downloadActivity(cfg,a);
+       if(gen!==generation)break;
+       let found=false;
+       for(const entry of await extractFiles(f.bytes,f.name)){
+         if(gen!==generation)break;
+         const r=parseFIT(entry.bytes,entry.name);
+         if(!['MTB','eMTB','Review'].includes(r.kind))continue;
+         if(r.kind==='Review')r.kind=a.type;
+         r.garminActivityId=a.id;r.origin='garmin-sync';r.source='Garmin Connect';
+         const existing=sameRide(r);
+         if(existing){existing.garminActivityId=a.id;if(storageOK)try{await transact('readwrite',s=>s.put(existing));}catch{storageOK=false;}skipped++;}
+         else{await save(r);added++;}
+         found=true;break;
+       }
+       if(!found)failures.push('Activity '+a.date+' did not contain a supported MTB FIT file.');
+     }catch(e){failures.push(e.message);if(e.message.includes('rate limit'))break;}
+   }
+   if(gen!==generation)return;
+   cfg.lastSuccess=Date.now();if(!persistConnection(cfg))failures.push('Connection could not be remembered.');
+   syncStatus=added+' new ride'+(added===1?'':'s')+' · '+skipped+' already imported'+(failures.length?' · '+failures.length+' failed: '+failures[0]:'');
+   if(!list.length)syncStatus='Connected. No explicitly labelled MTB rides found in recent Garmin cycling activity.';
+   if(added){selected=rides[0].id;if(manual)go('Home');else render();}
+ }catch(e){if(gen===generation)syncStatus=e.message;}
+ finally{syncBusy=false;if(gen===generation){if(page==='Sources')render();if(manual||added)toast(syncStatus);}}
+}
+async function connectGarmin(){
+ if(syncBusy||importBusy)return;
+ const url=validRelay($('#relayURL')?.value),code=$('#pairCode')?.value.trim(),remember=$('#rememberPair')?.checked;
+ if(!url||!validCode(code)){toast('Enter your HTTPS workers.dev URL and private pairing code (at least 24 characters).');return;}
+ connection={url,code,remember,lastSuccess:0};generation++;lastAttempt=0;
+ await syncGarmin({manual:true});
+ if(connection&&connection.lastSuccess===0){connection=null;persistConnection(null);if(page==='Sources')render();}
+}
+function disconnectGarmin(){
+ generation++;connection=null;persistConnection(null);lastAttempt=0;syncStatus='Disconnected. Saved rides remain on this device.';render();
+}
 function askReview(r){return new Promise(resolve=>{const dialog=$('#review');$('#reviewText').textContent=r.name+' · '+date(r.points[0].t);dialog.returnValue='skip';dialog.addEventListener('close',()=>resolve(dialog.returnValue||'skip'),{once:true});dialog.showModal();});}
-async function deleteRide(id){if(!confirm('Delete this imported ride from this browser?'))return;if(storageOK)try{await transact('readwrite',s=>s.delete(id));}catch{toast('Could not delete saved ride.');return;}rides=rides.filter(r=>r.id!==id);selected=null;render();}
-document.addEventListener('click',async e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.page)go(b.dataset.page);else if(b.id==='importTop'||b.hasAttribute('data-import'))fileInput.click();else if(b.dataset.open)go('Home',b.dataset.open);else if(b.dataset.delete)deleteRide(b.dataset.delete);else if(b.dataset.action==='units'){units=units==='imperial'?'metric':'imperial';try{localStorage.setItem('syber-units',units);}catch{}render();}else if(b.dataset.action==='clear'&&confirm('Clear all imported rides from this browser?')){if(storageOK)try{await transact('readwrite',s=>s.clear());}catch{toast('Could not clear stored rides.');return;}rides=[];selected=null;render();}});
+async function deleteRide(id){if(syncBusy||importBusy){toast('Wait for the active import or sync to finish.');return;}if(!confirm('Delete this imported ride from this browser?'))return;if(storageOK)try{await transact('readwrite',s=>s.delete(id));}catch{toast('Could not delete saved ride.');return;}rides=rides.filter(r=>r.id!==id);selected=null;render();}
+document.addEventListener('click',async e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.page)go(b.dataset.page);else if(b.id==='importTop'||b.hasAttribute('data-import'))fileInput.click();else if(b.dataset.open)go('Home',b.dataset.open);else if(b.dataset.delete)deleteRide(b.dataset.delete);else if(b.dataset.action==='connect')await connectGarmin();else if(b.dataset.action==='sync')await syncGarmin({manual:true});else if(b.dataset.action==='disconnect')disconnectGarmin();else if(b.dataset.action==='units'){units=units==='imperial'?'metric':'imperial';try{localStorage.setItem('syber-units',units);}catch{}render();}else if(b.dataset.action==='clear'&&!syncBusy&&!importBusy&&confirm('Clear all imported rides from this browser?')){if(storageOK)try{await transact('readwrite',s=>s.clear());}catch{toast('Could not clear stored rides.');return;}rides=[];selected=null;render();}});
 document.addEventListener('change',e=>{if(e.target===fileInput)importFiles([...fileInput.files]);else if(e.target.id==='compareA'){compareA=e.target.value;render();}else if(e.target.id==='compareB'){compareB=e.target.value;render();}});
 window.addEventListener('resize',()=>requestAnimationFrame(drawAll));try{db=await startDB();rides=await transact('readonly',s=>s.getAll());rides.sort((a,b)=>b.points[0].t-a.points[0].t);}catch{storageOK=false;}render();
 if(Array.isArray(window.__SYBER_IMPORT)){const incoming=window.__SYBER_IMPORT;delete window.__SYBER_IMPORT;try{await importFiles(incoming.map(f=>new File([Uint8Array.from(atob(f.b64),x=>x.charCodeAt(0))],f.name)));}catch(e){toast('Could not read selected files: '+e.message);}}
+
+if(connection)void syncGarmin();
+window.addEventListener('online',()=>void syncGarmin());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void syncGarmin();});
+setInterval(()=>void syncGarmin(),60000);
