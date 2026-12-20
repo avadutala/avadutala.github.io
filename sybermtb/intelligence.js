@@ -1,9 +1,9 @@
 // Trail traversals and comparisons, derived only from recorded GPS and matched intervals.
-import {distance} from './engine.js?v=080';
-import {trailStats} from './trail.js?v=080';
-import {routeColors,NAMING_VERSION} from './names.js?v=080';
+import {distance} from './engine.js?v=095';
+import {trailStats} from './trail.js?v=095';
+import {routeColors,NAMING_VERSION} from './names.js?v=095';
 const ok=Number.isFinite,gps=p=>p&&ok(p.lat)&&ok(p.lon),mean=(v)=>v.length?v.reduce((a,b)=>a+b,0)/v.length:null;
-function edgeOK(a,b){return !!a&&!!b&&ok(a.t)&&ok(b.t)&&b.t>a.t&&b.t-a.t<=30&&ok(a.d)&&ok(b.d)&&b.d>=a.d;}
+function edgeOK(a,b){return !!a&&!!b&&ok(a.t)&&ok(b.t)&&!b.breakBefore&&b.t>a.t&&b.t-a.t<=30&&ok(a.d)&&ok(b.d)&&b.d>=a.d;}
 export function sectionStats(points,start=0,end=points.length-1,include=null){
  let metres=0,seconds=0,stopped=0,hrSeconds=0,hrTotal=0,speedSeconds=0,speedSum=0,speed2=0,altMetres=0,gain=0,loss=0,validSeconds=0;
  const smooth=i=>{const p=points[i];if(!ok(p.alt))return null;const v=[p.alt];for(const j of [i-1,i+1])if(points[j]&&ok(points[j].alt)&&edgeOK(points[Math.min(i,j)],points[Math.max(i,j)]))v.push(points[j].alt);return mean(v)};

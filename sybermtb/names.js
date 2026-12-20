@@ -192,7 +192,7 @@ export function matchTrailNames(r,ways){
   const x=r.points[idx];
   if(!valid(x)){prior=null;priorIdx=-1;continue;}if(!prior){prior=x;priorIdx=idx;continue;}
   const dd=x.d-prior.d,dt=x.t-prior.t;
-  if(!ok(dd)||!ok(dt)||dt<=0||dt>30||dd<0||dd>150){prior=x;priorIdx=idx;continue;}if(dd<18)continue;
+  if(x.breakBefore||!ok(dd)||!ok(dt)||dt<=0||dt>30||dd<0||dd>150){prior=x;priorIdx=idx;continue;}if(dd<18)continue;
   const [ax,ay]=project(prior),[bx,by]=project(x),dx=bx-ax,dy=by-ay,length=Math.hypot(dx,dy),start=priorIdx;prior=x;priorIdx=idx;
   if(length<8||length>150)continue;
   const px=(ax+bx)/2,py=(ay+by)/2;total+=dd;
@@ -364,10 +364,10 @@ export function strokeRoute(ctx,points,project,data,{end=points.length-1,partial
    ctx.lineTo(...project(b));
   };
   for(let i=1;i<=Math.min(end,points.length-1);i++){
-   const a=points[i-1],b=points[i];if(b.recordIndex!==a.recordIndex+1||b.t-a.t>30||b.t<a.t){flush();continue;}
+   const a=points[i-1],b=points[i];if(b.breakBefore||b.recordIndex!==a.recordIndex+1||b.t-a.t>30||b.t<a.t){flush();continue;}
    line(a,b,colored?colorForEdge(data,b.recordIndex,demo):'#102019');
   }
-  if(partial&&end<points.length-1&&points[end+1].recordIndex===points[end].recordIndex+1&&points[end+1].t-points[end].t<=30){
+  if(partial&&end<points.length-1&&!points[end+1].breakBefore&&points[end+1].recordIndex===points[end].recordIndex+1&&points[end+1].t-points[end].t<=30){
    line(points[end],partial,colored?colorForEdge(data,points[end+1].recordIndex,demo):'#102019');
   }
   flush();

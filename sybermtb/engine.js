@@ -46,7 +46,7 @@ export function parseFIT(input,filename='Garmin activity.fit'){
 }
 export function buildRide(r){
  const p=r.points;let cumulative=0;
- for(let i=0;i<p.length;i++){let x=p[i],prev=p[i-1],dt=prev?x.t-prev.t:0;let d=prev?(finite(x.dist)&&finite(prev.dist)&&x.dist>=prev.dist?x.dist-prev.dist:distance(prev,x)):0;if(!finite(d)||d<0||(dt>0&&d/dt>45))d=0;cumulative+=d;x.d=cumulative;if(!finite(x.speed)&&dt>0&&dt<=30)x.speed=d/dt;}
+ for(let i=0;i<p.length;i++){let x=p[i],prev=p[i-1],dt=prev?x.t-prev.t:0;let d=prev?(finite(x.dist)&&finite(prev.dist)&&x.dist>=prev.dist?x.dist-prev.dist:distance(prev,x)):0;if(x.breakBefore||!finite(d)||d<0||(dt>0&&d/dt>45))d=0;cumulative+=d;x.d=cumulative;if(!x.breakBefore&&!finite(x.speed)&&dt>0&&dt<=30)x.speed=d/dt;}
  return r;
 }
 // Avoid comparing incomplete recordings by default; never delete them.
@@ -64,10 +64,10 @@ export function analyze(r){
  let p=r.points,s=r.session||{},modes={climb:0,descent:0,flat:0,stopped:0,unknown:0},gain=0,descent=0,ascentT=0,hrT=0,hrSum=0,climbHrT=0,climbHrSum=0,brakes=0,lastBrake=-Infinity,coasting=0,cadT=0,altT=0,signalT=0,downDistance=0,movingDistance=0;
  let elapsed=Math.max(0,p.at(-1).t-p[0].t),distanceM=s.dist??p.at(-1).d;
  // 50 m grade window suppresses small altitude fluctuations; no interpolation across long gaps.
- let j=0,k=0,q=0;const alts=p.map(x=>x.alt),smooth=p.map((x,i)=>{const v=alts.slice(Math.max(0,i-2),i+3).filter(finite);return v.length>=2?avg(v):x.alt;});
+ let j=0,k=0,q=0;const alts=p.map(x=>x.alt),smooth=p.map((x,i)=>{const v=alts.slice(Math.max(0,i-2),i+3).filter((a,j)=>finite(a)&&(x.segment==null||p[Math.max(0,i-2)+j].segment===x.segment));return v.length>=2?avg(v):x.alt;});
  for(let i=1;i<p.length;i++){
   let a=p[i-1],b=p[i],dt=b.t-a.t,dd=b.d-a.d;if(dt<=0)continue;
-  if(dt>30){modes.unknown+=dt;b.mode="unknown";continue;} signalT+=dt;
+  if(b.breakBefore||dt>30){modes.unknown+=dt;b.mode="unknown";j=i;k=i;continue;} signalT+=dt;
   if(finite(b.hr)){hrT+=dt;hrSum+=b.hr*dt;}
   if(finite(b.cadence)){cadT+=dt;if(b.cadence===0&&b.speed>1)coasting+=dt;}
   if(finite(a.speed)&&finite(b.speed)&&a.speed>2&&b.speed-a.speed<(-1.25*dt)&&b.t-lastBrake>3){brakes++;lastBrake=b.t;}

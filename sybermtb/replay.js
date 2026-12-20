@@ -1,5 +1,5 @@
 // Replay recorded GPS and timestamps. No map requests until the rider opts in.
-import {routeColors,strokeRoute,colorForEdge,nameForEdge} from './names.js?v=080';
+import {routeColors,strokeRoute,colorForEdge,nameForEdge} from './names.js?v=095';
 import {rideHighlights} from './sensors.js?v=080';
 const ok=Number.isFinite;
 export const gpsPoint=p=>ok(p.lat)&&ok(p.lon)&&Math.abs(p.lat)<=85&&Math.abs(p.lon)<=180;
@@ -12,7 +12,7 @@ export function replaySamples(r){
 export function replayAt(p,t){
  let lo=0,hi=p.length-1;
  while(lo<hi){let m=Math.ceil((lo+hi)/2);if(p[m].t<=t)lo=m;else hi=m-1;}
- const a=p[lo],b=p[lo+1],gap=b&&(b.t-a.t>30||b.recordIndex!==a.recordIndex+1);
+ const a=p[lo],b=p[lo+1],gap=b&&(b.breakBefore||b.t-a.t>30||b.recordIndex!==a.recordIndex+1);
  const f=b&&!gap&&b.t>a.t?Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t))):0;
  const mix=k=>ok(a[k])&&b&&ok(b[k])&&!gap?a[k]+f*(b[k]-a[k]):(gap&&t>a.t?null:ok(a[k])?a[k]:null);
  return {index:lo,mx:a.mx+(b?f*(b.mx-a.mx):0),my:a.my+(b?f*(b.my-a.my):0),alt:mix('alt'),speed:mix('speed'),cadence:mix('cadence'),hr:mix('hr'),d:mix('d'),gap:!!(gap&&t>a.t&&t<b.t)};
@@ -73,9 +73,34 @@ function mapGestures(el,getView,setCamera,tap){
  return ()=>{for(const [name,fn] of [['pointerdown',downFn],['pointermove',moveFn],['pointerup',upFn],['pointercancel',upFn],['wheel',wheel]])el.removeEventListener(name,fn);};
 }
 function gradeAt(p,i){
- let a=i,b=i;while(a>0&&p[i].d-p[a].d<25&&p[a].t-p[a-1].t<=30&&p[a].recordIndex===p[a-1].recordIndex+1)a--;
- while(b<p.length-1&&p[b].d-p[i].d<25&&p[b+1].t-p[b].t<=30&&p[b+1].recordIndex===p[b].recordIndex+1)b++;
+ let a=i,b=i;while(a>0&&!p[a].breakBefore&&p[i].d-p[a].d<25&&p[a].t-p[a-1].t<=30&&p[a].recordIndex===p[a-1].recordIndex+1)a--;
+ while(b<p.length-1&&!p[b+1].breakBefore&&p[b].d-p[i].d<25&&p[b+1].t-p[b].t<=30&&p[b+1].recordIndex===p[b].recordIndex+1)b++;
  const d=p[b].d-p[a].d;return d>=20&&ok(p[a].alt)&&ok(p[b].alt)?100*(p[b].alt-p[a].alt)/d:null;
+}
+// Rest scenes require sustained recorded low motion; gaps and pausing the
+// playback itself do not imply a rest. Detect using both distance and speed when available.
+export function restIntervals(points,minSeconds=10){
+ const intervals=[];let start=null,end=null;
+ const finish=()=>{if(start!==null&&end-start>=minSeconds)intervals.push({start,end});start=end=null;};
+ for(let i=1;i<points.length;i++){
+  const a=points[i-1],b=points[i],dt=b.t-a.t,dd=b.d-a.d;
+  const valid=ok(dt)&&dt>0&&dt<=30&&!b.breakBefore&&(a.recordIndex==null||b.recordIndex==null||b.recordIndex===a.recordIndex+1)&&ok(dd)&&dd>=0;
+  const lowSpeed=(!ok(a.speed)||a.speed<.5)&&(!ok(b.speed)||b.speed<.5);
+  const still=valid&&lowSpeed&&dd/dt<=.25;
+  if(still){if(start===null)start=a.t;end=b.t;}else finish();
+ }
+ finish();return intervals;
+}
+export function restAt(intervals,t){
+ let lo=0,hi=intervals.length-1;while(lo<=hi){const m=(lo+hi)>>1,r=intervals[m];if(t<r.start)hi=m-1;else if(t>r.end)lo=m+1;else return {elapsed:t-r.start,duration:r.end-r.start,pose:Math.floor((t-r.start)/9)%3};}return null;
+}
+export function smoothRider(previous,target,dt){
+ const a=1-Math.exp(-Math.max(0,dt)*9),next={...target};
+ for(const k of ['speed','inclination','pedal']){
+  const x=target[k],y=previous?.[k];
+  next[k]=ok(x)&&ok(y)?y+(x-y)*a:x;
+ }
+ return next;
 }
 // Illustrative rider driven by recorded values, never an inferred accelerometer trace.
 export function riderState(s,grade){
@@ -86,15 +111,15 @@ export function riderState(s,grade){
  const heartColor=hr===null?'#87978f':hr<100?'#65c9f7':hr<130?'#baf86b':hr<160?'#ffc268':'#ff728b';
  return {speed,hr,inclination,cadence,pedal,heartColor,recorded,coasting:speed!==null&&speed>.5&&pedal===0};
 }
-function drawRider(c,w,h,p,s,g,phase,format,jump=null){
- const state=riderState(s,g),cx=w*.50,ground=h*.79,angle=-Math.atan((state.inclination??0)/100),scale=Math.min(w/205,h/185,1.45),span=Math.max(55,w*.24);
+function drawRider(c,w,h,p,s,g,phase,format,jump=null,rest=null,visualState=null){
+ const state=visualState||riderState(s,g),cx=w*.50,ground=h*.79,angle=-Math.atan((rest?0:state.inclination??0)/100),scale=Math.min(w/205,h/185,1.45),span=Math.max(55,w*.24);
  // Transparent inset over the map; ground is highlighted, not an opaque panel.
  // Layered, stylized backdrop: not an actual terrain photograph.
  c.fillStyle='#203d3866';c.beginPath();c.moveTo(0,h*.7);for(let x=0;x<=w+4;x+=4)c.lineTo(x,h*.32+15*Math.sin(x*.021-(s.d||0)*.006)+9*Math.cos(x*.046-(s.d||0)*.004));c.lineTo(w,h);c.lineTo(0,h);c.fill();
  c.fillStyle='#284c3a88';c.beginPath();c.moveTo(0,h*.79);for(let x=0;x<=w+4;x+=4)c.lineTo(x,h*.56+13*Math.sin(x*.031-(s.d||0)*.009));c.lineTo(w,h);c.lineTo(0,h);c.fill();
  // Elevations from the actual local distance profile, with gaps omitted.
  const range=100,px=w/(range*2),dist=s.d,base=s.alt;
- const atD=d=>{let lo=0,hi=p.length-1;while(lo<hi){let m=Math.floor((lo+hi+1)/2);if(p[m].d<=d)lo=m;else hi=m-1;}const a=p[lo],b=p[lo+1];if(!b||!ok(a.alt)||!ok(b.alt)||b.t-a.t>30||b.d<=a.d||d<a.d||d>b.d)return null;return a.alt+(b.alt-a.alt)*(d-a.d)/(b.d-a.d);};
+ const atD=d=>{let lo=0,hi=p.length-1;while(lo<hi){let m=Math.floor((lo+hi+1)/2);if(p[m].d<=d)lo=m;else hi=m-1;}const a=p[lo],b=p[lo+1];if(!b||b.breakBefore||!ok(a.alt)||!ok(b.alt)||b.t-a.t>30||b.d<=a.d||d<a.d||d>b.d)return null;return a.alt+(b.alt-a.alt)*(d-a.d)/(b.d-a.d);};
  const terrain=x=>{const tangent=ground+Math.tan(angle)*(x-cx),d=dist+(x-cx)/px,alt=ok(dist)&&ok(base)&&!s.gap?atD(d):null;
   if(alt===null)return clamp(tangent,h*.26,h*.96);
   const profile=ground-(alt-base)*px,blend=clamp((Math.abs(x-cx)-span*.65)/(span*.55),0,1);
@@ -102,7 +127,9 @@ function drawRider(c,w,h,p,s,g,phase,format,jump=null){
  c.fillStyle='#62563bbf';c.beginPath();c.moveTo(0,h);for(let x=0;x<=w+4;x+=4)c.lineTo(x,terrain(x));c.lineTo(w,h);c.fill();
  c.strokeStyle='#d1b886';c.lineWidth=2.2;c.beginPath();for(let x=0;x<=w+4;x+=4){const y=terrain(x);if(x===0)c.moveTo(x,y);else c.lineTo(x,y);}c.stroke();
  for(let j=0;j<45;j++){const x=(j*67.31-(dist||0)*px*.8)%w,wX=x<0?x+w:x,y=terrain(wX)+7+j%5*7;c.fillStyle=j%2?'#796a48':'#a18b5b';c.fillRect(wX,y,2+j%4,1.5);}
- c.save();c.translate(cx,ground-(jump?Math.sin(Math.PI*jump.progress)*Math.min(h*.16,24):0));c.rotate(angle);c.scale(scale,scale);
+ const mix=s.gap||jump?0:clamp(phase.restMix??(rest?1:0),0,1);
+ if(mix>=.5&&(rest||phase.lastRest)){c.save();c.globalAlpha=2*mix-1;drawRestRider(c,w,h,ground,state,rest||phase.lastRest,phase);c.restore();return {...state,resting:true};}
+ c.save();c.globalAlpha=1-2*mix;c.translate(cx,ground-(jump?Math.sin(Math.PI*jump.progress)*Math.min(h*.16,24):0));c.rotate(angle);c.scale(scale,scale);
  const line=(points,color,width)=>{c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.lineJoin='round';c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();};
  const circle=(x,y,r,fill,stroke=null,width=1)=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);if(fill){c.fillStyle=fill;c.fill();}if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke();}};
  const rear=[-57,-27],front=[57,-27],crank=[-10,-32],seat=[-26,-63],head=[35,-65],bar=[39,-80],r=25;
@@ -111,11 +138,18 @@ function drawRider(c,w,h,p,s,g,phase,format,jump=null){
  // Original hardtail mountain-bike silhouette.
  line([rear,seat,head,crank,rear],'#23342b',7);line([rear,seat,head,crank,rear],'#baf86b',4.1);line([seat,crank],'#baf86b',4.1);
  line([head,front],'#c3d2cd',6);line([head,front],'#738b81',2);line([head,bar,[48,-80]],'#d8e0d7',3);line([[-36,-65],[-18,-65]],'#0f1b18',5);circle(...crank,7,'#223129','#a1b0a8',1);
- const uphill=(state.inclination??0)>3,downhill=(state.inclination??0)<-3;
- const hip=[uphill?-21:downhill?-36:-24,uphill?-74:downhill?-79:-75],shoulder=[uphill?10:downhill?-3:8,uphill?-112:downhill?-102:-110],neck=[shoulder[0]+4,shoulder[1]-9];
+ const grade=clamp((state.inclination??0)/18,-1,1);
+ const hip=[-25+5*grade,-75+(grade<0?4*grade:grade)],shoulder=[8+10*grade,-110-5*grade],neck=[shoulder[0]+4,shoulder[1]-9];
+ const bob=state.pedal>1?Math.sin(phase.pedal*2)*Math.min(1.6,state.pedal/45):0;
+ hip[1]+=bob;shoulder[1]+=bob*.65;
  const foot=a=>[crank[0]+11*Math.cos(a),crank[1]+11*Math.sin(a)];
- function leg(a,far){const f=foot(a),k=[(hip[0]+f[0])/2+14,(hip[1]+f[1])/2-3];line([hip,k,f],far?'#66746d':'#c6d5d1',far?8:9);line([f,[f[0]+8,f[1]]],'#20312c',5);}
- const a=state.pedal>0?phase.pedal:.22;
+ // Two articulated segments; a continuous knee solution avoids gait snaps.
+ function leg(a,far){
+  const f=foot(a),dx=f[0]-hip[0],dy=f[1]-hip[1],d=Math.max(.01,Math.hypot(dx,dy)),l=29,m=30;
+  const x=clamp((l*l-m*m+d*d)/(2*d),0,d),height=Math.sqrt(Math.max(0,l*l-x*x)),k=[hip[0]+dx/d*x+dy/d*height,hip[1]+dy/d*x-dx/d*height];
+  line([hip,k,f],far?'#66746d':'#c6d5d1',far?7:8);line([f,[f[0]+8,f[1]]],'#20312c',5);
+ }
+ const a=phase.pedal;
  leg(a+Math.PI,true);line([crank,foot(a+Math.PI)],'#d3dfd9',2);line([crank,foot(a)],'#e0e8e2',2);leg(a,false);
  // Torso, bent elbows, head and helmet; heart sits on the rider's chest.
  line([hip,shoulder],'#1a2523',18);line([hip,shoulder],'#4c9bde',14);line([shoulder,[shoulder[0]+17,shoulder[1]+22],bar],'#e1a979',7);
@@ -123,11 +157,44 @@ function drawRider(c,w,h,p,s,g,phase,format,jump=null){
  const hx=shoulder[0]-2,hy=shoulder[1]+9;
  circle(hx,hy,13,state.heartColor+'35');c.fillStyle=state.heartColor;c.beginPath();c.moveTo(hx,hy+7);c.bezierCurveTo(hx-18,hy-4,hx-7,hy-13,hx,hy-5);c.bezierCurveTo(hx+7,hy-13,hx+18,hy-4,hx,hy+7);c.fill();
  c.restore();
- c.font='bold 10px system-ui';c.fillStyle='#f1f7ee';c.fillText(jump?'RECORDED JUMP':state.inclination===null?'GRADE —':state.inclination>3?'CLIMBING':state.inclination<-3?'DESCENDING':'ROLLING',7,14);
+ c.font='bold 10px system-ui';c.fillStyle='#f1f7ee';c.fillText(s.gap?'GPS GAP':jump?'RECORDED JUMP':state.inclination===null?'GRADE —':state.inclination>3?'CLIMBING':state.inclination<-3?'DESCENDING':'ROLLING',7,14);
  c.textAlign='right';c.fillStyle=state.heartColor;c.fillText(state.hr===null?'HR —':Math.round(state.hr)+' bpm',w-6,14);c.textAlign='left';
  return state;
 }
 
+// Original, stylized break vignette: parked bicycle + rider on foot.
+function drawRestRider(c,w,h,ground,state,rest,phase){
+ const scale=Math.min(w/245,h*.65/125,1.25),x=w*.50,y=ground-2;
+ c.save();c.translate(x,y);c.scale(scale,scale);
+ const line=(pts,color,width)=>{c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.lineJoin='round';c.beginPath();pts.forEach(([a,b],i)=>i?c.lineTo(a,b):c.moveTo(a,b));c.stroke();};
+ const circle=(a,b,r,fill,stroke=null,width=1)=>{c.beginPath();c.arc(a,b,r,0,Math.PI*2);if(fill){c.fillStyle=fill;c.fill();}if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke();}};
+ // Parked bike is deliberately smaller than the rider and has a grounded kickstand.
+ c.fillStyle='#14251e99';c.beginPath();c.ellipse(-49,0,68,6,0,0,Math.PI*2);c.fill();
+ c.save();c.translate(-43,0);c.rotate(-.045);
+ const rear=[-49,-22],front=[49,-22],crank=[-8,-26],seat=[-24,-53],head=[33,-55],bar=[37,-68];
+ for(const [a,b] of [rear,front]){circle(a,b,22,'#15201c','#111c19',3);circle(a,b,18,null,'#9bb3a5',1.5);for(let j=0;j<8;j++){const q=j*Math.PI/4;line([[a,b],[a+17*Math.cos(q),b+17*Math.sin(q)]],'#6b8479',.8);}circle(a,b,2.5,'#d6e2d4');}
+ line([rear,seat,head,crank,rear],'#baf86b',3.5);line([seat,crank],'#baf86b',3);line([head,front],'#c9d9d0',4);line([head,bar,[45,-68]],'#d9e4d9',2.8);line([[-32,-55],[-16,-55]],'#192620',4.5);circle(...crank,6,'#263831','#a9b9af',1);line([crank,[8,-20]],'#ccd9d0',2.5);line([crank,[-21,0]],'#8c9d92',2);
+ c.restore();
+ // Subtle breathing and continuous arm motion between drink/snack/rest poses.
+ const cycle=((phase.rest??rest.elapsed)%27+27)%27,pose=Math.floor(cycle/9),f=cycle%9,blend=Math.max(0,Math.min(1,f/1.3,(9-f)/1.3)),breathe=Math.sin((phase.rest??0)*2.1)*.9;
+ const px=62,hip=[px,-54],shoulder=[px+1,-96+breathe],neck=[px+1,-104+breathe],headY=-116+breathe;
+ c.fillStyle='#13231b88';c.beginPath();c.ellipse(px,-1,25,5,0,0,Math.PI*2);c.fill();
+ line([hip,[px-9,-25],[px-15,-2]],'#8fa49c',9);line([hip,[px+12,-27],[px+16,-2]],'#c6d5d1',9);
+ line([[px-15,-2],[px-5,-2]],'#1b2c24',5.5);line([[px+16,-2],[px+24,-2]],'#1b2c24',5.5);
+ line([hip,shoulder],'#172a23',19);line([hip,shoulder],'#4c9bde',15);
+ line([shoulder,[px-13,-72],[px-14,-55]],'#e1a979',6);
+ const handRest=[px+13,-62],handDrink=[px+13,headY+7],handSnack=[px+8,headY+10],target=pose===0?handDrink:pose===1?handSnack:handRest;
+ const hand=[handRest[0]+(target[0]-handRest[0])*blend,handRest[1]+(target[1]-handRest[1])*blend];
+ line([shoulder,[px+24,-79-breathe],[...hand]],'#e1a979',6.5);
+ circle(px+1,headY,10,'#e1a979');c.fillStyle='#edf5ea';c.beginPath();c.ellipse(px+1,headY-6,12,7,-.12,Math.PI,Math.PI*2);c.fill();line([[px-9,headY-8],[px+12,headY-9]],'#baf86b',2.8);circle(px+7,headY-1,1.3,'#18271f');
+ // Visible bottle or snack with ordinary, illustrative gestures.
+ if(pose===0){line([[hand[0]+3,hand[1]+4],[hand[0]+4,hand[1]-6]],'#71c9f5',5);line([[hand[0]+4,hand[1]-6],[hand[0]+4,hand[1]-9]],'#cdf1fc',2);}
+ else if(pose===1){line([[hand[0]+1,hand[1]+1],[hand[0]+5,hand[1]-3]],'#f0c16c',5);}
+ circle(px+1,-86+breathe,3.2,state.heartColor);
+ c.restore();
+ c.fillStyle='#eef7ec';c.font='bold 10px system-ui';c.fillText('REST BREAK',7,14);
+ c.textAlign='right';c.fillStyle=state.heartColor;c.fillText(state.hr===null?'HR —':Math.round(state.hr)+' bpm',w-6,14);c.textAlign='left';
+}
 export function advanceReplayTime(t,dt,rate,events,cinematic,end){
  if(!cinematic)return Math.min(end,t+dt*rate);
  let next=Math.min(end,t+dt*rate);
@@ -142,17 +209,17 @@ export function mountReplay(root,r,format,initial=null){
  const p=replaySamples(r);if(p.length<2)return ()=>{};
  const $=id=>root.querySelector('#'+id),el=$('replayCanvas'),profile=$('replayProfile'),play=$('replayPlay'),range=$('replaySeek'),topo=$('replayTopo'),rate=$('replayRate'),layers=$('replayLayer'),hrProfile=$('replayHRProfile'),bike=$('riderCanvas');
  if(!el||!profile||!play||!range||(!topo&&!layers)||!rate)return ()=>{};
- const start=p[0].t,end=p.at(-1).t,duration=end-start,colors=routeColors(r),demo=r.origin==='demo',events=rideHighlights(r),cinematic=$('replayCinematic');if(cinematic&&initial?.cinematic!=null)cinematic.checked=initial.cinematic;
+ const start=p[0].t,end=p.at(-1).t,duration=end-start,colors=routeColors(r),demo=r.origin==='demo',events=rideHighlights(r),rests=restIntervals(p),cinematic=$('replayCinematic');if(cinematic&&initial?.cinematic!=null)cinematic.checked=initial.cinematic;
  let hrLo=Infinity,hrHi=-Infinity,hrCount=0;for(const x of p)if(ok(x.hr)&&x.hr>=30&&x.hr<=240){hrLo=Math.min(hrLo,x.hr);hrHi=Math.max(hrHi,x.hr);hrCount++;}
  let t=initial?clamp(initial.t,start,end):start,playing=!!initial?.playing&&t<end,raf=0,last=0,lastDraw=0,disposed=false,layer=initial?.layer||(initial?.topoOn?'topo':'none'),camera=initial?.camera||null,view=null;if(initial?.rate)rate.value=initial.rate;let altMin=Infinity,altMax=-Infinity,altCount=0;for(const x of p)if(ok(x.alt)){altMin=Math.min(altMin,x.alt);altMax=Math.max(altMax,x.alt);altCount++;}
- let phase={wheel:0,pedal:0};
+ let phase={wheel:0,pedal:.22,rest:0,restMix:0,lastRest:null};let visualState=null,showRider=initial?.showRider!==false;const overlay=bike?.parentElement,toggle=$('riderToggle');function overlayState(){if(overlay)overlay.hidden=!showRider;if(toggle){toggle.textContent=showRider?'Rider on':'Rider off';toggle.setAttribute?.('aria-pressed',String(showRider));}}overlayState();if(toggle)toggle.onclick=()=>{showRider=!showRider;overlayState();draw();};
  const formatTime=s=>[Math.floor(s/3600),Math.floor(s/60)%60,Math.floor(s)%60].map(v=>String(v).padStart(2,'0')).join(':');
  function setup(canvas){let w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);if(!w||!h)return null;
  if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
  let c=canvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);return {c,w,h};}
  const tileLayer=mapTiles(()=>{if(!disposed&&!playing)draw();});
  const setCamera=cam=>{camera=cam;draw();};
- const selectAt=at=>{let nearest=null,d=26;for(const q of p){const [x,y]=view.map(q.mx,q.my),dd=Math.hypot(x-at.x,y-at.y);if(dd<d){d=dd;nearest=q;}}if(nearest){t=nearest.t;draw();}};
+ const selectAt=at=>{let nearest=null,d=26;for(const q of p){const [x,y]=view.map(q.mx,q.my),dd=Math.hypot(x-at.x,y-at.y);if(dd<d){d=dd;nearest=q;}}if(nearest){t=nearest.t;const s=replayAt(p,t);drawBike(s,s.gap?null:gradeAt(p,s.index),0,true);draw();}};
  const unbind=mapGestures(el,()=>view,setCamera,selectAt);
  for(const [id,f] of [['mapPlus',1.6],['mapMinus',1/1.6]])if($(id))$(id).onclick=()=>{if(view)setCamera(changeZoom(view,f));};
  if($('mapFit'))$('mapFit').onclick=()=>setCamera(null);
@@ -164,7 +231,7 @@ export function mountReplay(root,r,format,initial=null){
  if(hrProfile?.addEventListener)hrProfile.addEventListener('click',profileSeek);
  function draw(){
   if(disposed)return;
-  const box=setup(el),s=replayAt(p,t);if(!box)return;const {c,w,h}=box;view=viewport(p,w,h,camera,bike?Math.min(h*.43,205):0);const v=view;
+  const box=setup(el),s=replayAt(p,t);if(!box)return;const {c,w,h}=box;view=viewport(p,w,h,camera,bike&&showRider?Math.min(h*.29,145):0);const v=view;
   c.fillStyle='#182c23';c.fillRect(0,0,w,h);
   c.strokeStyle='#54735b44';c.lineWidth=1;
   for(let x=0;x<w;x+=40){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke();}
@@ -184,33 +251,68 @@ export function mountReplay(root,r,format,initial=null){
   const b=setup(profile);
   if(b){const {c:q,w:pw,h:ph}=b;q.fillStyle='#1c3025';q.fillRect(0,0,pw,ph);
    if(altCount>=2){const min=altMin,max=Math.max(min+1,altMax),xx=x=>(x-start)/Math.max(1,duration)*pw,yy=z=>ph-7-(z-min)/(max-min)*(ph-14);
-    q.strokeStyle='#7ebfe6';q.lineWidth=2;q.beginPath();let prev=null;for(const x of p){if(!ok(x.alt)){prev=null;continue;}let u=xx(x.t),v=yy(x.alt);if(!prev||x.t-prev.t>30)q.moveTo(u,v);else q.lineTo(u,v);prev=x;}q.stroke();
+    q.strokeStyle='#7ebfe6';q.lineWidth=2;q.beginPath();let prev=null;for(const x of p){if(!ok(x.alt)){prev=null;continue;}let u=xx(x.t),v=yy(x.alt);if(!prev||x.breakBefore||x.t-prev.t>30)q.moveTo(u,v);else q.lineTo(u,v);prev=x;}q.stroke();
     q.strokeStyle='#d5f98c';q.beginPath();q.moveTo(xx(t),0);q.lineTo(xx(t),ph);q.stroke();
    }else{q.fillStyle='#a5b6a9';q.font='13px system-ui';q.fillText('Elevation unavailable',12,ph/2);}
   }
   if(hrProfile){
    const b=setup(hrProfile);if(b){const {c:q,w:pw,h:ph}=b;q.fillStyle='#1c3025';q.fillRect(0,0,pw,ph);
-    if(hrCount>=2){let lo=hrLo,hi=Math.max(lo+1,hrHi),xx=x=>(x-start)/Math.max(1,duration)*pw,yy=y=>ph-6-(y-lo)/(hi-lo)*(ph-12);q.strokeStyle='#ff9b9e';q.lineWidth=2;q.beginPath();let prior=null;for(const x of p){if(!ok(x.hr)||x.hr<30||x.hr>240){prior=null;continue;}const u=xx(x.t),v=yy(x.hr);if(!prior||x.t-prior.t>30)q.moveTo(u,v);else q.lineTo(u,v);prior=x;}q.stroke();q.strokeStyle='#d5f98c';q.beginPath();q.moveTo(xx(t),0);q.lineTo(xx(t),ph);q.stroke();}
+    if(hrCount>=2){let lo=hrLo,hi=Math.max(lo+1,hrHi),xx=x=>(x-start)/Math.max(1,duration)*pw,yy=y=>ph-6-(y-lo)/(hi-lo)*(ph-12);q.strokeStyle='#ff9b9e';q.lineWidth=2;q.beginPath();let prior=null;for(const x of p){if(!ok(x.hr)||x.hr<30||x.hr>240){prior=null;continue;}const u=xx(x.t),v=yy(x.hr);if(!prior||x.breakBefore||x.t-prior.t>30)q.moveTo(u,v);else q.lineTo(u,v);prior=x;}q.stroke();q.strokeStyle='#d5f98c';q.beginPath();q.moveTo(xx(t),0);q.lineTo(xx(t),ph);q.stroke();}
     else{q.fillStyle='#9daf9e';q.fillText('Heart rate unavailable',12,ph/2);}
    }
   }
   const g=s.gap?null:gradeAt(p,s.index);if($('replayGrade'))$('replayGrade').textContent=ok(g)?g.toFixed(1)+'%':'—';
-  if(bike){const b=setup(bike);if(b){const j=events.find(e=>e.kind==='jump'&&ok(e.hang)&&e.hang>0&&t>=e.t&&t<=e.t+e.hang);const state=drawRider(b.c,b.w,b.h,p,s,g,phase,format,j?{progress:(t-j.t)/j.hang}:null);if($('riderCadence'))$('riderCadence').textContent=state.recorded?'Cadence '+Math.round(state.cadence)+' rpm · recorded':state.coasting?'Illustrative coasting':'Cadence unavailable · illustrative motion';if($('riderHR')){$('riderHR').textContent=state.hr===null?'HR unavailable':Math.round(state.hr)+' bpm';if($('riderHR').style)$('riderHR').style.color=state.heartColor;}}}
+  if(!playing)drawBike(s,g,0,true);
   range.value=duration?(t-start)/duration*1000:0;$('replayClock').textContent=formatTime(t-start)+' / '+formatTime(duration);
   $('replaySpeed').textContent=s.gap?'—':format.speed(s.speed);$('replayAltitude').textContent=s.gap?'—':format.alt(s.alt);$('replayDistance').textContent=s.gap?'—':format.dist(s.d);$('replayHR').textContent=s.gap||!ok(s.hr)?'—':Math.round(s.hr)+' bpm';
   $('replayGap').textContent=s.gap?'Recording gap — rider position held at last GPS sample.':'';
  }
- function frame(now){if(!playing||disposed)return;if(last){const dt=Math.min(.15,(now-last)/1000),s=replayAt(p,t),v=riderState(s,s.gap?null:gradeAt(p,s.index));phase.wheel=(phase.wheel+dt*clamp((v.speed??0)*2.6,0,30))%(2*Math.PI);phase.pedal=(phase.pedal+dt*v.pedal/60*2*Math.PI)%(2*Math.PI);t=advanceReplayTime(t,dt,Number(rate.value||60),events,!!cinematic?.checked,end);}last=now;if(now-lastDraw>=32||t>=end){draw();lastDraw=now;}if(t>=end){playing=false;play.textContent='▶ Replay';return;}raf=requestAnimationFrame(frame);}
+ function drawBike(s,g,dt,snap=false){
+  if(!bike||!showRider)return;
+  const b=setup(bike);if(!b)return;
+  const r=s.gap?null:restAt(rests,t),jump=events.find(e=>e.kind==='jump'&&ok(e.hang)&&e.hang>0&&t>=e.t&&t<=e.t+e.hang);
+  const target=riderState(s,g);
+  if(r)target.pedal=0;
+  if(r){if(!phase.lastRest||phase.restMix===0)phase.rest=0;phase.lastRest=r;} 
+  if(snap&&r)phase.rest=r.elapsed%27;
+  phase.restMix=snap?(r?1:0):clamp(phase.restMix+(r?1:-1)*dt*3.6,0,1);
+  if(!r&&phase.restMix===0)phase.lastRest=null;
+  visualState=snap||!visualState?smoothRider(null,target,0):smoothRider(visualState,target,dt);
+  const spin=clamp((visualState.speed??0)*2.9,0,42),pedal=visualState.pedal??0;
+  if(!r&&!s.gap){phase.wheel=(phase.wheel+dt*spin)%(2*Math.PI);if(pedal>1)phase.pedal=(phase.pedal+dt*pedal*Math.PI/30)%(2*Math.PI);else{const delta=Math.atan2(Math.sin(.22-phase.pedal),Math.cos(.22-phase.pedal));phase.pedal+=delta*(1-Math.exp(-dt*4));}}
+  if(r)phase.rest+=dt;
+  const state=drawRider(b.c,b.w,b.h,p,s,g,phase,format,jump?{progress:(t-jump.t)/jump.hang}:null,r,visualState);
+  if($('riderCadence'))$('riderCadence').textContent=s.gap?'Recording gap · no motion inferred':r?'Recorded stop · illustrative break':state.recorded?'Cadence '+Math.round(state.cadence)+' rpm · recorded':state.coasting?'Illustrative coasting':'Illustrative motion';
+  if($('riderHR')){$('riderHR').textContent=state.hr===null?'HR unavailable':Math.round(state.hr)+' bpm';if($('riderHR').style)$('riderHR').style.color=state.heartColor;}
+ }
+ function frame(now){
+  if(!playing||disposed)return;
+  const dt=last?Math.min(.12,Math.max(0,(now-last)/1000)):0;last=now;
+  const cinematicOn=!!cinematic?.checked,playRate=Number(rate.value||60);
+  let next=advanceReplayTime(t,dt,playRate,events,cinematicOn,end);
+  if(cinematicOn&&playRate>5){
+   // Make the first seconds of a genuine rest visible even at high playback rates.
+   for(const stop of rests){const visibleEnd=Math.min(stop.end,stop.start+12);if(t<stop.start&&next>stop.start){next=stop.start;break;}if(t>=stop.start&&t<visibleEnd){next=Math.min(next,t+dt*5);break;}if(stop.start>next)break;}
+  }
+  t=next;
+  const sample=replayAt(p,t),grade=sample.gap?null:gradeAt(p,sample.index);
+  // Map + full profiles cost much more than the small overlay. Draw the
+  // overlay on every animation frame and throttle only the large canvases.
+  drawBike(sample,grade,dt);
+  if(now-lastDraw>=66||t>=end){draw();lastDraw=now;}
+  if(t>=end){playing=false;play.textContent='▶ Replay';drawBike(sample,grade,0,true);return;}
+  raf=requestAnimationFrame(frame);
+ }
  play.onclick=()=>{if(playing){playing=false;cancelAnimationFrame(raf);play.textContent='▶ Resume';}else{if(t>=end)t=start;playing=true;last=0;play.textContent='Ⅱ Pause';raf=requestAnimationFrame(frame);}draw();};
- range.oninput=()=>{t=start+Number(range.value)/1000*duration;draw();};
+ range.oninput=()=>{t=start+Number(range.value)/1000*duration;const s=replayAt(p,t);drawBike(s,s.gap?null:gradeAt(p,s.index),0,true);draw();};
  $('replayReset').onclick=()=>{playing=false;cancelAnimationFrame(raf);t=start;play.textContent='▶ Play';draw();};
  function resize(){draw();}window.addEventListener('resize',resize);
  if(topo)topo.textContent=layer==='topo'?'Hide terrain map':'Show terrain map';
  if(playing){play.textContent='Ⅱ Pause';raf=requestAnimationFrame(frame);}else if(t>=end)play.textContent='▶ Replay';else if(t>start)play.textContent='▶ Resume';
  draw();
  const dispose=()=>{disposed=true;playing=false;cancelAnimationFrame(raf);window.removeEventListener('resize',resize);unbind();profile.removeEventListener?.('click',profileSeek);hrProfile?.removeEventListener?.('click',profileSeek);};
- dispose.seek=at=>{if(!ok(at))return;t=clamp(at,start,end);draw();};
- dispose.snapshot=()=>({t,playing,layer,camera,rate:rate.value,cinematic:cinematic?.checked});
+ dispose.seek=at=>{if(!ok(at))return;t=clamp(at,start,end);const s=replayAt(p,t);drawBike(s,s.gap?null:gradeAt(p,s.index),0,true);draw();};
+ dispose.redraw=draw;dispose.snapshot=()=>({t,playing,layer,camera,rate:rate.value,cinematic:cinematic?.checked,showRider});
  return dispose;
 }
 
@@ -227,7 +329,7 @@ export function mountHistoryMap(root,rides,openRide){
   if(disposed)return;const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;const dpr=Math.min(2,window.devicePixelRatio||1);el.width=Math.round(w*dpr);el.height=Math.round(h*dpr);const c=el.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
   view=viewport(all,w,h,camera);c.fillStyle='#17291f';c.fillRect(0,0,w,h);tileLayer(c,w,h,view,layer,$('historyMapStatus'));
   c.lineCap='round';c.lineJoin='round';for(const {r,p} of routes){
-   c.beginPath();for(let i=0;i<p.length;i++){const [x,y]=view.map(p[i].mx,p[i].my);if(i===0||p[i].t-p[i-1].t>30||p[i].recordIndex!==p[i-1].recordIndex+1)c.moveTo(x,y);else c.lineTo(x,y);}
+   c.beginPath();for(let i=0;i<p.length;i++){const [x,y]=view.map(p[i].mx,p[i].my);if(i===0||p[i].breakBefore||p[i].t-p[i-1].t>30||p[i].recordIndex!==p[i-1].recordIndex+1)c.moveTo(x,y);else c.lineTo(x,y);}
    c.strokeStyle='#8cf06755';c.lineWidth=5;c.stroke();c.strokeStyle='#baf86b';c.lineWidth=1.8;c.stroke();const [x,y]=view.map(p[0].mx,p[0].my);c.beginPath();c.arc(x,y,4,0,Math.PI*2);c.fillStyle='#f2bb76';c.fill();
   }
   if($('historyGoogle'))$('historyGoogle').href=googleURL(view);
@@ -238,5 +340,5 @@ export function mountHistoryMap(root,rides,openRide){
  if($('historyFit'))$('historyFit').onclick=()=>set(null);
  layerSelect.onchange=()=>{const next=layerSelect.value;if(next!=='none'&&!confirm('Load map tiles for the displayed ride-history area?')){layerSelect.value=layer;return;}layer=next;draw();};
  window.addEventListener('resize',draw);draw();
- return ()=>{disposed=true;unbind();window.removeEventListener('resize',draw);};
+ const dispose=()=>{disposed=true;unbind();window.removeEventListener('resize',draw);};dispose.redraw=draw;return dispose;
 }

@@ -1,5 +1,5 @@
 // Descriptive ride analytics. Distances in metres; times in seconds.
-import {distance,shortRide,analyze} from './engine.js?v=080';
+import {distance,shortRide,analyze} from './engine.js?v=095';
 const ok=Number.isFinite;
 const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 const mean=a=>sum(a,x=>x)/a.length;
@@ -11,7 +11,7 @@ export const bands=[
  {label:'Steep climb',color:'#e9ae6b',min:10,max:Infinity}
 ];
 const gps=p=>ok(p.lat)&&ok(p.lon)&&Math.abs(p.lat)<=85&&Math.abs(p.lon)<=180;
-const continuous=(a,b)=>b.t>a.t&&b.t-a.t<=30&&b.d>=a.d;
+const continuous=(a,b)=>!b.breakBefore&&b.t>a.t&&b.t-a.t<=30&&b.d>=a.d;
 const validHR=x=>ok(x)&&x>=30&&x<=240;
 
 export function trailStats(r){
@@ -63,7 +63,7 @@ export function trailStats(r){
  let checkpoints=[],previous=null,gpsMeters=0,turns=0,turnDistance=0;
  for(let i=1;i<p.length;i++){if(continuous(p[i-1],p[i])&&gps(p[i-1])&&gps(p[i])){const dd=p[i].d-p[i-1].d;gpsMeters+=dd;}}
  for(const x of p){
-  if(!gps(x)||(previous&&x.t-previous.t>30)){checkpoints=[];}
+  if(!gps(x)||(previous&&(x.breakBefore||x.t-previous.t>30))){checkpoints=[];}
   if(gps(x)&&(!checkpoints.length||x.d-checkpoints.at(-1).d>=45)){
    if(checkpoints.length>=2){const b=checkpoints.at(-1),a=checkpoints.at(-2);
     const heading=(u,v)=>Math.atan2((v.lon-u.lon)*Math.cos((u.lat+v.lat)*Math.PI/360),v.lat-u.lat);
