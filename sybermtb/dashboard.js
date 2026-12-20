@@ -21,6 +21,6 @@ export const prefKey=layout=>'syber-dashboard-preferences-v1-'+layout;
 export function readPreferences(storage,layout){try{return normalizePreferences(JSON.parse(storage.getItem(prefKey(layout))),layout);}catch{return normalizePreferences(null,layout);}}
 export function writePreferences(storage,layout,prefs){const value=normalizePreferences(prefs,layout);try{storage.setItem(prefKey(layout),JSON.stringify(value));}catch{}return value;}
 export function navItems(mobile,canRecord){
- return mobile?[['Home','⌂','Home'],['Rides','▤','Rides'],...(canRecord?[['Record','◉','Record']]:[]),['Trails','⌁','Trails'],['More','•••','More']]:
- [['Home','⌂','Dashboard'],['Rides','▤','Ride library'],['Analysis','◫','Ride analysis'],['Replay','▷','Ride replay'],['Trails','⌁','Trails'],['Compare','≋','Compare'],['Trends','↗','Trends'],['Sources','⚙','Settings']];
+ return mobile?[['Home','⌂','Home'],['Explore','⌁','Explore'],...(canRecord?[['Record','◉','Record']]:[]),['Rides','▤','History'],['More','◉','Profile']]:
+ [['Home','⌂','Dashboard'],['Rides','▤','Ride library'],['Analysis','◫','Ride analysis'],['Replay','▷','Ride replay'],['Explore','⌁','Explore'],['Trails','⌁','Trails'],['More','◉','Profile'],['Compare','≋','Compare'],['Trends','↗','Trends'],['Sources','⚙','Settings']];
 }

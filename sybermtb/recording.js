@@ -1,4 +1,4 @@
-import {distance,buildRide} from './engine.js?v=095';
+import {distance,buildRide} from './engine.js?v=100';
 const finite=Number.isFinite;
 const MAX_POINTS=180000;
 export function createDraft(kind='MTB',now=Date.now()){
@@ -48,7 +48,7 @@ export function draftStats(d,now=Date.now()){
 export function draftToRide(d,name=''){
  if(d.points.length<2)throw Error('At least two accurate GPS points are needed to save a ride.');
  const stats=draftStats(d),points=d.points.map(x=>({...x}));
- return buildRide({id:d.id,name:name.trim().slice(0,120)||'Phone MTB ride',kind:d.kind,source:'SyberMTB GPS',origin:'phone-recorded',recording:{segments:d.segment,gaps:points.filter(p=>p.breakBefore).length-1},session:{dist:d.total,elapsed:stats.elapsed,timer:d.autoPause===false?d.active:d.moving},points});
+ return buildRide({id:d.id,name:name.trim().slice(0,120)||'Phone MTB ride',kind:d.kind,source:'SyberMTB GPS',origin:'phone-recorded',recording:{segments:d.segment,gaps:points.filter(p=>p.breakBefore).length-1},...(d.phoneMotion?{phoneMotion:structuredClone(d.phoneMotion)}:{}),session:{dist:d.total,elapsed:stats.elapsed,timer:d.autoPause===false?d.active:d.moving},points});
 }
 function xml(s){return String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[x]));}
 export function rideGPX(r){

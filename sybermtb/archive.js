@@ -1,4 +1,4 @@
-import {parseFIT,buildRide,distance} from './engine.js?v=095';
+import {parseFIT,buildRide,distance} from './engine.js?v=100';
 const MAX_ENTRY=64*1024*1024,MAX_DIRECTORY=64*1024*1024,MAX_ARCHIVE=2*1024*1024*1024;
 const finite=Number.isFinite, decoder=new TextDecoder();
 const normalized=s=>String(s??'').trim().toLowerCase();
@@ -84,12 +84,20 @@ function point(t,lat,lon,alt,speed,hr,cadence,power){
  return {t,lat,lon,alt,speed:finite(speed)&&speed>=0&&speed<=45?speed:null,hr:finite(hr)&&hr>0?hr:null,cadence:finite(cadence)&&cadence>=0?cadence:null,power:finite(power)&&power>=0?power:null,temp:null};
 }
 export function parseTrack(bytes,filename,meta=null){
- const doc=parseXML(bytes),root=doc.documentElement;let p=[],kind='Review',name='',segment=0;
+ const doc=parseXML(bytes),root=doc.documentElement;let p=[],kind='Review',name='',segment=0,native=false,motion=null;
  const add=(raw)=>{let prev=p.at(-1);if(!raw||prev&&raw.t<=prev.t)return;if(!prev||prev.segment!==segment||raw.t-prev.t>30||distance(prev,raw)/(raw.t-prev.t)>45){raw.breakBefore=true;raw.dist=prev?.dist??0;if(prev&&prev.segment===segment)segment++;}else raw.dist=prev.dist+distance(prev,raw);raw.segment=segment;p.push(raw);};
  if(root.localName==='gpx'){
   const tracks=elements(root,'trk');if(tracks.length!==1)throw Error('One GPS track per activity is required.');
   const track=tracks[0];kind=stravaKind(val(track,'type'));name=val(track,'name');
-  for(const seg of elements(track,'trkseg')){segment++;for(const x of elements(seg,'trkpt'))add(point(Date.parse(val(x,'time'))/1000,num(x.getAttribute('lat')),num(x.getAttribute('lon')),num(val(x,'ele')),nestedNum(x,'speed'),nestedNum(x,'hr'),nestedNum(x,'cad'),nestedNum(x,'power')));}
+  native=root.getAttribute('creator')==='SyberMTB Native';
+  if(native){const raw=track.getElementsByTagNameNS('https://www.avadutala.com/sybermtb/native/1','motion')[0]?.textContent;
+   if(raw&&raw.length<=6000000)try{const data=JSON.parse(raw);if(Array.isArray(data)&&data.length<=43200){const v=(x,a,b)=>finite(x)&&x>=a&&x<=b?x:null,buckets=[],seen=new Set();for(const q of data){if(!q||!Number.isInteger(q.t)||q.t<946684800||q.t>4102444800||seen.has(q.t))continue;seen.add(q.t);buckets.push({t:q.t,accelCount:v(q.accelCount,0,1000)||0,gyroCount:v(q.gyroCount,0,1000)||0,totalPeak:v(q.totalPeak,0,50),dynamicPeak:v(q.dynamicPeak,0,50),rotationPeak:v(q.rotationPeak,0,10000)});}motion={buckets:buckets.sort((a,b)=>a.t-b.t),checks:[]};}}catch{}
+  }
+  for(const seg of elements(track,'trkseg')){segment++;for(const x of elements(seg,'trkpt')){
+   const q=point(Date.parse(val(x,'time'))/1000,num(x.getAttribute('lat')),num(x.getAttribute('lon')),num(val(x,'ele')),nestedNum(x,'speed'),nestedNum(x,'hr'),nestedNum(x,'cad'),nestedNum(x,'power'));
+   if(native&&q){const accuracy=nestedNum(x,'accuracy');if(finite(accuracy)&&accuracy>=0&&accuracy<=30)q.accuracy=accuracy;}
+   add(q);
+  }}
  }else if(root.localName==='TrainingCenterDatabase'){
   const acts=elements(root,'Activity');if(acts.length!==1)throw Error('One TCX activity per file is required.');
   const act=acts[0];kind=stravaKind(act.getAttribute('Sport'));name=val(act,'Id');
@@ -97,7 +105,8 @@ export function parseTrack(bytes,filename,meta=null){
  }else throw Error('Unsupported GPS activity XML.');
  if(p.length<2)throw Error('Activity has fewer than two timed GPS points.');
  if(meta&&meta.kind!=='Review')kind=meta.kind;
- return buildRide({id:'gps-'+p[0].t+'-'+p.at(-1).t+'-'+Math.round(p.at(-1).dist),name:meta?.name||name||filename.replace(/\.(fit|gpx|tcx)(\.gz)?$/i,''),source:'GPS file import',origin:'manual',kind,session:{dist:p.at(-1).dist,elapsed:p.at(-1).t-p[0].t},points:p});
+ if(motion)motion.buckets=motion.buckets.filter(x=>x.t>=Math.floor(p[0].t)-1&&x.t<=Math.ceil(p.at(-1).t)+1);
+ return buildRide({id:'gps-'+p[0].t+'-'+p.at(-1).t+'-'+Math.round(p.at(-1).dist),name:meta?.name||name||filename.replace(/\.(fit|gpx|tcx)(\.gz)?$/i,''),source:native?'SyberMTB Native GPS':'GPS file import',origin:native?'phone-recorded':'manual',...(motion?.buckets.length?{phoneMotion:motion}:{}),kind,session:{dist:p.at(-1).dist,elapsed:p.at(-1).t-p[0].t},points:p});
 }
 export async function parseActivity(bytes,name,meta=null,archive=false){
  if(/\.gz$/i.test(name)){bytes=await decompress(bytes,'gzip');name=name.slice(0,-3);}

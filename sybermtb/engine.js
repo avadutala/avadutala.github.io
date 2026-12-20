@@ -1,4 +1,4 @@
-import {auditFIT} from './sensors.js?v=080';
+import {auditFIT} from './sensors.js?v=100';
 // Brand-independent ride model. All quantities use SI; presentation converts units.
 const FIT_EPOCH = 631065600;
 const finite = x => typeof x === 'number' && Number.isFinite(x);

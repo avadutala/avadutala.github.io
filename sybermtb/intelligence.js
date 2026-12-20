@@ -1,5 +1,5 @@
 // Trail traversals and comparisons, derived only from recorded GPS and matched intervals.
-import {distance} from './engine.js?v=095';
+import {distance} from './engine.js?v=100';
 import {trailStats} from './trail.js?v=095';
 import {routeColors,NAMING_VERSION} from './names.js?v=095';
 const ok=Number.isFinite,gps=p=>p&&ok(p.lat)&&ok(p.lon),mean=(v)=>v.length?v.reduce((a,b)=>a+b,0)/v.length:null;

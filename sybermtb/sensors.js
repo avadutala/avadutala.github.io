@@ -1,6 +1,7 @@
 // Local FIT inventory and replay highlights. Raw measurements are not sent off-device.
 import {FIT_PROFILE} from './fit-profile.js?v=080';
-export const SENSOR_VERSION=1;
+import {decodeWatchPacket,WatchMotionSummary} from './watch-motion.js?v=100';
+export const SENSOR_VERSION=2;
 const EPOCH=631065600,ok=Number.isFinite;
 const crc16=bytes=>{let c=0;for(const b of bytes){c^=b;for(let j=0;j<8;j++)c=(c&1)?(c>>>1)^0xa001:c>>>1;}return c;};
 const width={0:1,1:1,2:1,3:2,4:2,5:4,6:4,7:1,8:4,9:8,10:1,11:2,12:4,13:1,14:8,15:8,16:8};
@@ -48,6 +49,7 @@ export function auditFIT(input){
  const b=input instanceof Uint8Array?input:new Uint8Array(input),v=new DataView(b.buffer,b.byteOffset,b.byteLength);
  if(b.length<14||![12,14].includes(b[0])||String.fromCharCode(...b.slice(8,12))!=='.FIT')throw Error('Not a supported FIT file.');
  const end=b[0]+v.getUint32(4,true);if(end+2>b.length)throw Error('Truncated FIT file.');if(crc16(b.slice(0,end))!==v.getUint16(end,true))throw Error('FIT checksum failed.');
+ const watchMotion=new WatchMotionSummary();
  let i=b[0],lastTime=null,defs={},groups={},signals={},motion={},jumps=[],developer={},count=0,first=null,last=null;
  const take=()=>{if(i>=end)throw Error('Truncated FIT data.');return b[i++];};
  while(i<end){
@@ -66,7 +68,12 @@ export function auditFIT(input){
   if(t!==null){g.first=g.first===null?t:Math.min(g.first,t);g.last=g.last===null?t:Math.max(g.last,t);}
   for(const [k,values] of Object.entries(f)){const meta=profile?.fields?.[k];addField(g,k,values,t,{name:meta?.[0]||'Unknown field #'+k,unit:meta?.[1]||''});}
   if(d.g===206){const index=n(f,0),num=n(f,1),base=n(f,2);if(index!==null&&num!==null&&base!==null)developer[index+':'+num]={base,name:String(f[3]?.[0]||'Developer field '+num).slice(0,100),unit:String(f[8]?.[0]||'').slice(0,40)};}
-  for(const q of d.dev){if(i+q.size>end)throw Error('Truncated FIT developer field.');const key='dev '+q.index+':'+q.num,m=developer[q.index+':'+q.num];if(m)addField(g,key,decode(v,i,q.size,m.base,d.le),t,m);else{addField(g,key,[],t,{name:'Developer field '+q.index+':'+q.num});g.fields[key].unresolved=true;}i+=q.size;}
+  const packets={};
+  for(const q of d.dev){if(i+q.size>end)throw Error('Truncated FIT developer field.');const key='dev '+q.index+':'+q.num,m=developer[q.index+':'+q.num];if(m){
+   const values=decode(v,i,q.size,m.base,d.le);addField(g,key,values,t,m);
+   if(d.g===20&&m.name.startsWith('syber_'))(packets[q.index]??={})[m.name]={unit:m.unit,values};
+  }else{addField(g,key,[],t,{name:'Developer field '+q.num});g.fields[key].unresolved=true;}i+=q.size;}
+  for(const [source,packet] of Object.entries(packets))watchMotion.observe(decodeWatchPacket(packet,t),source);
   if(d.g===20){
    if(t!==null){first=first===null?t:Math.min(first,t);last=last===null?t:Math.max(last,t);}
    const sig={gps:has(f[0])&&has(f[1]),elevation:has(f[78])||has(f[2]),speed:has(f[73])||has(f[6]),distance:has(f[5]),heartRate:has(f[3]),cadence:has(f[4]),power:has(f[7]),temperature:has(f[13]),grit:has(f[114]),flow:has(f[115])};
@@ -86,7 +93,7 @@ export function auditFIT(input){
   if(!(a.rate>=20&&a.calibratedSamples>=40))a.impacts=[];delete a.lastT;delete a.dtSum;delete a.dtCount;
  }
  jumps=jumps.filter(j=>first!==null&&j.t>=first&&j.t<=last).sort((a,b)=>a.t-b.t);
- return {version:SENSOR_VERSION,bytes:b.byteLength,count,recordCount:rec,start:first,end:last,signals,motion,jumps,groups:Object.values(groups).map(g=>({...g,fields:Object.values(g.fields)})).sort((a,b)=>a.id-b.id),fieldCount:Object.values(groups).reduce((x,g)=>x+Object.keys(g.fields).length,0)};
+ return {version:SENSOR_VERSION,bytes:b.byteLength,count,recordCount:rec,start:first,end:last,signals,motion,jumps,syberMotion:watchMotion.result(),groups:Object.values(groups).map(g=>({...g,fields:Object.values(g.fields)})).sort((a,b)=>a.id-b.id),fieldCount:Object.values(groups).reduce((x,g)=>x+Object.keys(g.fields).length,0)};
 }
 export const SIGNALS=[
  ['gps','GPS position',20],['elevation','Elevation',20],['speed','Recorded speed',20],['distance','Distance',20],['heartRate','Heart rate',20],['cadence','Cadence',20],['power','Power',20],['temperature','Temperature',20],['grit','Garmin Grit',20],['flow','Garmin Flow',20],
