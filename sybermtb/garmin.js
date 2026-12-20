@@ -30,6 +30,18 @@ export async function listActivities(conf,fetcher=fetch){
  if(data.version!==1||!Array.isArray(data.activities)||data.activities.length>15)throw Error('Unexpected relay response. Check the relay version.');
  return data.activities.filter(x=>x&&typeof x.id==='string'&&/^\d{1,20}$/.test(x.id)&&['MTB','eMTB'].includes(x.type)&&typeof x.ticket==='string'&&x.ticket.length<=600).map(x=>({id:x.id,type:x.type,ticket:x.ticket,date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:'undated',name:typeof x.name==='string'?x.name.replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,160):''}));
 }
+export async function listActivityPage(conf,offset=0,fetcher=fetch){
+ if(!Number.isSafeInteger(offset)||offset<0||offset%30!==0||offset>9999990)throw Error('Invalid history page.');
+ const r=await request(conf,'/v1/history?offset='+offset,null,fetcher),data=await r.json();
+ if(data.version!==1||data.offset!==offset||!Number.isInteger(data.scanned)||data.scanned<0||data.scanned>30||
+    data.next!==(data.scanned===30?offset+30:null)||!Array.isArray(data.activities)||data.activities.length>data.scanned||
+    typeof data.pageTag!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(data.pageTag))throw Error('Unexpected history response. Check the relay version.');
+ const activities=data.activities.map(x=>{
+  if(!x||typeof x.id!=='string'||!/^\d{1,20}$/.test(x.id)||!['MTB','eMTB'].includes(x.type)||typeof x.ticket!=='string'||x.ticket.length>600)throw Error('Invalid history activity.');
+  return {id:x.id,type:x.type,ticket:x.ticket,date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:'undated',name:typeof x.name==='string'?x.name.replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,160):''};
+ });
+ return {scanned:data.scanned,next:data.next,pageTag:data.pageTag,activities};
+}
 export async function downloadActivity(conf,a,fetcher=fetch){
  if(!/^\d{1,20}$/.test(a.id)||!a.ticket)throw Error('Invalid activity authorization.');
  const r=await request(conf,'/v1/activity/'+a.id,a.ticket,fetcher);
