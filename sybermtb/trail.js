@@ -1,5 +1,5 @@
 // Descriptive ride analytics. Distances in metres; times in seconds.
-import {distance,shortRide,analyze} from './engine.js?v=061';
+import {distance,shortRide,analyze} from './engine.js?v=062';
 const ok=Number.isFinite;
 const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 const mean=a=>sum(a,x=>x)/a.length;

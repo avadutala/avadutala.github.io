@@ -10,7 +10,7 @@ const PEORIA='https://gis.peoriaaz.gov/arcgis/rest/services/CD/PublicTrails/Feat
 const COUNTY='https://services3.arcgis.com/0OPQIK59PJJqLK0A/ArcGIS/rest/services/Trails_Final/FeatureServer/0';
 const PHOENIX='https://maps.phoenix.gov/pub/rest/services/Public/Trails_PRD/MapServer/0';
 const PARKS='https://services.arcgis.com/ykpntM6e3tHvzKRJ/ArcGIS/rest/services/PRKs_Recreation/FeatureServer/3';
-export const NAMING_VERSION=3;
+export const NAMING_VERSION=4;
 export const cleanName=(v,n=160)=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,n):'';
 const useful=s=>!!s&&!/^(?:unknown|unnamed|n\/a|none|null|no name|trail|path|track|not named)$/i.test(s);
 export function usefulGarminName(name){
@@ -183,12 +183,13 @@ export function matchTrailNames(r,ways){
    }
   }
  }
- let votes=new Map(),parks=new Map(),total=0,covered=0,prior=null;
- for(const x of r.points){
-  if(!valid(x)){prior=null;continue;}if(!prior){prior=x;continue;}
+ let votes=new Map(),parks=new Map(),total=0,covered=0,prior=null,priorIdx=-1;const runs=[];
+ for(let idx=0;idx<r.points.length;idx++){
+  const x=r.points[idx];
+  if(!valid(x)){prior=null;priorIdx=-1;continue;}if(!prior){prior=x;priorIdx=idx;continue;}
   const dd=x.d-prior.d,dt=x.t-prior.t;
-  if(dt<=0||dt>45||dd<0||dd>150){prior=x;continue;}if(dd<18)continue;
-  const [ax,ay]=project(prior),[bx,by]=project(x),dx=bx-ax,dy=by-ay,length=Math.hypot(dx,dy);prior=x;
+  if(!ok(dd)||!ok(dt)||dt<=0||dt>30||dd<0||dd>150){prior=x;priorIdx=idx;continue;}if(dd<18)continue;
+  const [ax,ay]=project(prior),[bx,by]=project(x),dx=bx-ax,dy=by-ay,length=Math.hypot(dx,dy),start=priorIdx;prior=x;priorIdx=idx;
   if(length<8||length>150)continue;
   const px=(ax+bx)/2,py=(ay+by)/2;total+=dd;
   const candidates=cells.get(key(Math.floor(px/cell),Math.floor(py/cell)))||[],near=new Map();
@@ -200,17 +201,21 @@ export function matchTrailNames(r,ways){
   }
   const scored=[...near.values()].sort((a,b)=>a.score-b.score);
   if(!scored.length||(scored.length>1&&scored[1].score-scored[0].score<6))continue;
-  const s=scored[0];covered+=dd;const v=votes.get(s.norm)||{name:s.name,metres:0,source:s.source,park:s.location};v.metres+=dd;votes.set(s.norm,v);
+  const s=scored[0];covered+=dd;const previous=runs.at(-1);
+  if(previous?.key===s.norm&&previous.end===start)previous.end=idx;
+  else runs.push({start,end:idx,key:s.norm});
+  const v=votes.get(s.norm)||{key:s.norm,name:s.name,metres:0,source:s.source,park:s.location};v.metres+=dd;votes.set(s.norm,v);
   if(s.location)parks.set(s.location,(parks.get(s.location)||0)+dd);
  }
  const rideDistance=Math.max(total,r.points.at(-1)?.d||0),names=[...votes.values()].filter(x=>x.metres>=150).sort((a,b)=>b.metres-a.metres).slice(0,20).map(x=>({...x,share:x.metres/Math.max(1,rideDistance)}));
- const coverage=rideDistance?covered/rideDistance:0;
+ const namesKeys=new Set(names.map(x=>x.key)),segments=runs.filter(x=>namesKeys.has(x.key));
+ const coverage=rideDistance?names.reduce((n,x)=>n+x.metres,0)/rideDistance:0;
  const selected=names.filter(x=>x.metres>=300&&x.share>=.08).slice(0,3);
  const rankedParks=[...parks].sort((a,b)=>b[1]-a[1]),park=rankedParks[0];
  const location=park&&park[1]/Math.max(1,rideDistance)>=.3&&(!rankedParks[1]||(park[1]-rankedParks[1][1])/rideDistance>=.12)?park[0]:null;
  const selectedCoverage=selected.reduce((s,x)=>s+x.share,0);
  const title=coverage>=.30&&selectedCoverage>=.28?cleanName((location?location+' — ':'')+selected.map(x=>x.name).join(' + '),160):null;
- return {names,coverage,title,location,source:names[0]?.source||'OpenStreetMap',checked:Date.now(),version:NAMING_VERSION};
+ return {names,segments,coverage,title,location,source:names[0]?.source||'OpenStreetMap',checked:Date.now(),version:NAMING_VERSION};
 }
 export async function identifyRide(r,fetcher=fetch,notify=()=>{}){
  const bounds=trailBounds(r);if(!bounds)throw Error('Not enough GPS for automatic trail lookup.');
@@ -280,11 +285,56 @@ export async function identifyRide(r,fetcher=fetch,notify=()=>{}){
   if(merged.names.length&&(!best||merged.coverage>best.coverage+.05))best=merged;
  }
  if(!success)throw Error('No map service responded. Your original Garmin or date title is retained; try again later.');
- best??={names:[],coverage:0,title:null,location:null,source:null,version:NAMING_VERSION,checked:Date.now()};
+ best??={names:[],segments:[],coverage:0,title:null,location:null,source:null,version:NAMING_VERSION,checked:Date.now()};
  if(!best.location&&place){best.location=place.name;best.locationSource=place.source;best.locationKind=place.kind;}
  if(best.location&&best.title&&!best.title.startsWith(best.location))best.title=cleanName(best.location+' — '+best.title);
  if(best.location&&!best.locationSource)best.locationSource=best.source;
- best.partial=(errors.length>0&&!best.title)||areas.length>=24;
+ best.retryable=errors.length>0&&!best.title;best.partial=best.retryable||areas.length>=24;
  best.warning=best.partial?'Some map coverage may be incomplete; retry to improve detection.':'';
  return best;
+}
+
+// Assign route colors only to accepted geometry matches. Keys are normalized
+// trail names; deterministic colors, unique within a ride (up to 20 trails).
+export const UNMATCHED_COLOR='#87978f';
+const palette=['#baf86b','#53cbff','#f8ae56','#dd8aff','#ff718c','#4be0c0','#ffe15b','#8eabff','#fa8dd9','#f18453','#48b6a0','#b1a5fa','#85d46c','#e7bd83','#ef7274','#6fd3ff','#c0dc39','#f3b1ff','#70df93','#ffd38f'];
+function colorHash(s){let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return h>>>0;}
+export function routeColors(r){
+ const match=r.trailMatch,colors=new Map(),legend=[],used=new Set(),edges=new Uint8Array(r.points.length);
+ if(match?.version!==NAMING_VERSION||!Array.isArray(match.segments))return {edges,legend,colors,coverage:0};
+ const names=(match.names||[]).filter(x=>x.key&&useful(x.name)).slice(0,palette.length).sort((a,b)=>a.key.localeCompare(b.key));
+ for(const n of names){
+  let i=colorHash(n.key)%palette.length;while(used.has(i))i=(i+1)%palette.length;used.add(i);
+  const entry={...n,color:palette[i],code:i+1};colors.set(n.key,entry);legend.push(entry);
+ }
+ for(const seg of match.segments){
+  const entry=colors.get(seg.key);if(!entry||!Number.isInteger(seg.start)||!Number.isInteger(seg.end)||seg.start<0||seg.end>=edges.length||seg.start>=seg.end)continue;
+  edges.fill(entry.code,seg.start+1,seg.end+1);
+ }
+ legend.sort((a,b)=>b.metres-a.metres);
+ return {edges,legend,colors,coverage:match.coverage||0};
+}
+export function colorForEdge(data,index,demo=false){return palette[data.edges[index]-1]||(demo?'#baf86b':UNMATCHED_COLOR);}
+export function nameForEdge(data,index){return data.legend.find(x=>x.code===data.edges[index])?.name||'Unidentified section';}
+// Efficiently group consecutive segments of the same color into single strokes.
+export function strokeRoute(ctx,points,project,data,{end=points.length-1,partial=null,width=4,demo=false,outline=true,alpha=1}={}){
+ if(points.length<2)return;
+ ctx.save();ctx.globalAlpha=alpha;ctx.lineCap='round';ctx.lineJoin='round';
+ const walk=(colored)=>{
+  let active=null;
+  const flush=()=>{if(active!==null)ctx.stroke();active=null;};
+  const line=(a,b,color)=>{
+   if(color!==active){flush();ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=colored?width:width+4;ctx.moveTo(...project(a));active=color;}
+   ctx.lineTo(...project(b));
+  };
+  for(let i=1;i<=Math.min(end,points.length-1);i++){
+   const a=points[i-1],b=points[i];if(b.recordIndex!==a.recordIndex+1||b.t-a.t>30||b.t<a.t){flush();continue;}
+   line(a,b,colored?colorForEdge(data,b.recordIndex,demo):'#102019');
+  }
+  if(partial&&end<points.length-1&&points[end+1].recordIndex===points[end].recordIndex+1&&points[end+1].t-points[end].t<=30){
+   line(points[end],partial,colored?colorForEdge(data,points[end+1].recordIndex,demo):'#102019');
+  }
+  flush();
+ };
+ if(outline)walk(false);walk(true);ctx.restore();
 }

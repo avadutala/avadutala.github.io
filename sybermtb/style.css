@@ -14,3 +14,42 @@
 .bulk-names{margin:0 0 18px}.bulk-names .controls,.trail-name .controls{margin-top:14px;margin-bottom:5px}.name-settings{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}.name-settings select{font-size:14px}.trail-location{padding:13px 0;border-bottom:1px solid var(--border)}.trail-list .row>div{min-width:0}.trail-list strong{overflow-wrap:anywhere}.trail-location strong{font-size:17px}.bulk-names .bar{margin:12px 0}
 
 main h1{overflow-wrap:anywhere}
+
+/* Individual mapped trail colors and an accessible name/distance legend. */
+.trail-route-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px 14px;margin:12px 0 15px}
+.route-legend-item{display:flex;align-items:center;gap:9px;font-size:12px;min-width:0;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:#17261e}
+.route-legend-item i{width:22px;height:5px;flex:0 0 22px;border-radius:5px}
+.route-legend-item span{min-width:0;overflow-wrap:anywhere;flex:1}
+.route-legend-item strong{white-space:nowrap;font-size:11px;color:var(--muted)}
+.route-legend-item.neutral{color:var(--muted)}
+.replay-trail-current{min-height:1.4em;text-align:center;color:var(--accent);font-size:13px;font-weight:650;margin:8px 0 12px}
+.name-progress{margin:12px 0 8px}
+@media(max-width:430px){.trail-route-legend{grid-template-columns:1fr;gap:5px}.route-legend-item{padding:7px 9px}}
+
+/* Inline dashboard: playback and current readings stay together at every size. */
+.inline-replay{margin-top:0;margin-bottom:16px}
+.inline-replay .replay-map canvas{height:clamp(300px,46vw,520px)}
+.summary-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.replay-time-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:3px 0 12px}
+.replay-time-row .replay-trail-current{margin:0;text-align:left;overflow-wrap:anywhere}
+.replay-time-row .replay-clock{flex-shrink:0}
+.replay-kpis .value{font-variant-numeric:tabular-nums;white-space:normal}
+.replay-kpis .live-hr .value{color:#ff9b9e}
+.replay-kpis .live-speed .value{color:#baf86b}
+.replay-kpis .live-altitude .value{color:#74caff}
+.replay-controls .btn:first-child{flex:1}
+#replaySeek{height:28px;touch-action:pan-y}
+#replayProfile{height:105px;max-height:105px;min-height:105px;margin-top:10px;border-radius:9px}
+@media(max-width:620px){
+ .inline-replay .replay-map canvas{height:clamp(260px,73vw,375px);min-height:260px;max-height:none}
+ .summary-kpis,.replay-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .inline-replay .replay-controls{display:grid;grid-template-columns:1.3fr 1fr .8fr;gap:7px}
+ .inline-replay .replay-controls select{margin:0;width:100%;min-width:0;min-height:44px}
+ .inline-replay .replay-controls button{padding:10px 8px}
+ .inline-replay .replay-kpis .kpi{padding:12px 10px}
+ .inline-replay .replay-kpis .value{font-size:clamp(18px,5.5vw,24px)}
+ .replay-time-row{align-items:flex-start}
+ .inline-replay .replay-time-row .replay-clock{font-size:11px}
+ .inline-replay .replay-head button{min-height:44px;padding:8px 10px}
+ .route-legend-item{min-height:32px}
+}
