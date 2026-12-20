@@ -172,3 +172,17 @@ h1{font-size:clamp(30px,3vw,45px);line-height:1.08;letter-spacing:-1.6px}.mobile
 
 /* Keep the home replay concise; full replay and analysis retain all live metrics. */
 .mobile-layout .compact-replay .live-distance,.mobile-layout .compact-replay .live-grade{display:none}
+
+/* Home refresh: elastic pull, native scroll elsewhere, map gestures untouched. */
+html.pull-refresh-home,html.pull-refresh-home body{overscroll-behavior-y:contain}
+.mobile-layout main{transition:transform .18s ease-out}
+.mobile-layout main.pulling{transition:none}
+#pullRefresh{position:fixed;top:calc(62px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:6;background:#1e3829;border:1px solid #54744b;border-radius:999px;padding:10px 16px;color:#d9ffab;font-size:13px;font-weight:700;pointer-events:none;white-space:nowrap;box-shadow:0 4px 18px #0004}
+#pullRefresh[hidden]{display:none!important}
+#pullRefresh.refreshing:before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;border:2px solid #a2d581;border-right-color:transparent;border-radius:50%;vertical-align:-2px;animation:pull-spin .8s linear infinite}
+@keyframes pull-spin{to{transform:rotate(360deg)}}
+.dashboard-tools{display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+.home-sync-button{white-space:nowrap}
+.mobile-layout .dashboard-tools{flex-direction:column;align-items:flex-end}
+.mobile-layout .home-sync-button{font-size:12px;padding:8px 10px}
+@media(prefers-reduced-motion:reduce){.mobile-layout main{transition:none}#pullRefresh.refreshing:before{animation:none}}
