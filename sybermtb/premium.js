@@ -164,7 +164,7 @@ export async function discoverTrails(p,fetcher=fetch){
 export function backupPayload(rides,profile){return {format:'SyberMTB local backup',version:1,created:Date.now(),rides:structuredClone(rides.filter(r=>r.origin!=='demo')),profile:validateProfile(profile)};}
 export function readBackup(text){
  if(typeof text!=='string'||text.length>80e6)throw Error('Backup exceeds 80 MB.');
- const b=JSON.parse(text);if(b.format!=='SyberMTB local backup'||b.version!==1||!Array.isArray(b.rides)||b.rides.length>5000)throw Error('Not a supported SyberMTB backup.');
+ const b=JSON.parse(text);if(b.format!=='SyberMTB local backup'||b.version!==1||!Array.isArray(b.rides)||b.rides.length>5000)throw Error('Not a supported Syber Trails backup.');
  const seen=new Set();
  for(const r of b.rides){
   if(!r||typeof r.id!=='string'||!r.id||seen.has(r.id)||!['MTB','eMTB'].includes(r.kind)||!Array.isArray(r.points)||r.points.length<2||r.points.length>500000||r.origin==='demo')throw Error('Backup has an invalid ride.');

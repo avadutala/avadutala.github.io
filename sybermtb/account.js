@@ -36,7 +36,7 @@ async function api(path,{account,body,method='GET',fetcher=fetch}={}){
 export async function completeAccount(result,storage=globalThis.sessionStorage,fetcher=fetch){
  let pending;try{pending=JSON.parse(storage.getItem(PENDING)||'null');storage.removeItem(PENDING);}catch{}
  if(result?.result)throw new AccountError(result.result==='permission'?'Activity access was not granted.':'Garmin sign-in was cancelled.');
- if(!valid(result?.code)||!valid(pending?.verifier)||pending.until<Date.now()||typeof pending.remember!=='boolean')throw new AccountError('This sign-in was not started in this browser. Open SyberMTB in the same browser and connect again.');
+ if(!valid(result?.code)||!valid(pending?.verifier)||pending.until<Date.now()||typeof pending.remember!=='boolean')throw new AccountError('This sign-in was not started in this browser. Open Syber Trails in the same browser and connect again.');
  const r=await api('exchange',{method:'POST',body:{code:result.code,verifier:pending.verifier,remember:pending.remember},fetcher}),data=await r.json();
  if(data.version!==1||!valid(data.session)||!Number.isFinite(data.expires)||data.expires<=Date.now())throw new AccountError('Invalid sign-in response. Try again.');
  return {account:{token:data.session,expires:data.expires,lastSuccess:0,remember:pending.remember,trusted:data.trusted===true},remember:pending.remember};

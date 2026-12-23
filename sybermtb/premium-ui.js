@@ -79,10 +79,10 @@ export function makePremiumUI({root,getRides,getCurrent,getGroups,format,imperia
  }
  function chooseFile(accept,onFile){const input=document.createElement('input');input.type='file';input.accept=accept;input.onchange=async()=>{if(input.files?.[0])try{await onFile(input.files[0]);}catch(e){notify(e.message);}};input.click();}
  async function share(r){
-  const a=analyze(r),c=document.createElement('canvas');c.width=1080;c.height=1080;const x=c.getContext('2d');x.fillStyle='#102019';x.fillRect(0,0,1080,1080);x.fillStyle='#bbf86b';x.font='bold 60px system-ui';x.fillText('SyberMTB',70,110);x.fillStyle='#f3f8f1';x.font='bold 55px system-ui';x.fillText(String(r.manualName||r.trailMatch?.title||r.name||'Mountain bike ride').slice(0,30),70,220,940);
+  const a=analyze(r),c=document.createElement('canvas');c.width=1080;c.height=1080;const x=c.getContext('2d');x.fillStyle='#102019';x.fillRect(0,0,1080,1080);x.fillStyle='#bbf86b';x.font='bold 60px system-ui';x.fillText('Syber Trails',70,110);x.fillStyle='#f3f8f1';x.font='bold 55px system-ui';x.fillText(String(r.manualName||r.trailMatch?.title||r.name||'Mountain bike ride').slice(0,30),70,220,940);
   const values=[['DISTANCE',dist(a.distance)],['ELEVATION GAIN',elev(a.ascent)],['TIME',hrs(a.elapsed)],['AVG SPEED',speed(a.avgSpeed)]];
   values.forEach(([l,v],i)=>{const left=70+(i%2)*490,top=350+Math.floor(i/2)*255;x.fillStyle='#a3b5a8';x.font='24px system-ui';x.fillText(l,left,top);x.fillStyle='#f3f8f1';x.font='bold 61px system-ui';x.fillText(v,left,top+86,450);});x.fillStyle='#a3b5a8';x.font='26px system-ui';x.fillText(new Date(r.points[0].t*1000).toLocaleDateString()+' · Ride intelligence',70,975);
-  c.toBlob(b=>{if(b)download(b,'SyberMTB-ride-summary.png');},'image/png');
+  c.toBlob(b=>{if(b)download(b,'Syber-Trails-ride-summary.png');},'image/png');
  }
  async function handle(action,b){
   try{if(busy&&['append','reverse','discardPlan','savePlan','startPlan','routeFile','clearArea'].includes(action))throw Error('Wait for the current map operation.');

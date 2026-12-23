@@ -33,7 +33,7 @@ export function createPhoneExchange(rides){
 }
 export function readIPhoneExchange(json){
  if(typeof json!=='string'||json.length>limit)throw Error('Ride transfer exceeds 80 MB.');
- const file=JSON.parse(json);if(file?.format!=='SyberMTB ride exchange'||file.version!==1||file.sender!=='iphone'||!Array.isArray(file.rides)||file.rides.length>5000)throw Error('Choose an iPhone ride exchange exported by SyberMTB.');
+ const file=JSON.parse(json);if(file?.format!=='SyberMTB ride exchange'||file.version!==1||file.sender!=='iphone'||!Array.isArray(file.rides)||file.rides.length>5000)throw Error('Choose an iPhone ride exchange exported by Syber Trails.');
  const seen=new Set(),rides=[];
  for(const r of file.rides){
   if(!r||typeof r.id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(r.id)||seen.has(r.id.toLowerCase())||!['MTB','eMTB'].includes(r.kind)||r.source!=='Phone GPS'||!Array.isArray(r.points)||r.points.length<2||r.points.length>150000)throw Error('Invalid native ride entry.');
