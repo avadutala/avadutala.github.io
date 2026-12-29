@@ -37,6 +37,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-off
 <a class="button" id="android" href="#">Android</a>
 </div>
 <p class="meta" id="iphoneNote">On iPhone the app comes through Apple's TestFlight app, which is installed first.</p>
+<p class="meta" id="androidNote">On Android the organiser first adds your Google account email as a tester. Then join, install from Google Play, come back to this page and tap <strong>Open in Syber Trails</strong>.</p>
 </div>
 
 <div class="card" id="join">
@@ -63,9 +64,9 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-off
 // ---------------------------------------------------------------------------------------------------------------
 // The two links the owner supplies. While one is empty its button says "Coming soon".
 // IPHONE_INSTALL_URL: the public TestFlight link of the Friends group
-// TODO ANDROID_INSTALL_URL: where the Android app is installed from (the Play testing link, or the page with the APK)
+// ANDROID_INSTALL_URL: the Google Play internal testing link. It is the same for everyone: no invitation code is in it.
 const IPHONE_INSTALL_URL="https://testflight.apple.com/join/94DAagR4";
-const ANDROID_INSTALL_URL="";
+const ANDROID_INSTALL_URL="https://play.google.com/apps/internaltest/4701142426219385517";
 // The account service. It answers the first name behind an invitation that still works, and nothing else.
 const SERVICE_URL="https://sybermtb-community.avadutala.workers.dev";
 // ---------------------------------------------------------------------------------------------------------------
@@ -85,6 +86,10 @@ function install(id,url,name){
 }
 install("iphone",IPHONE_INSTALL_URL,"iPhone");
 install("android",ANDROID_INSTALL_URL,"Android");
+// Only the note for the phone in hand: fewer words to read. On a computer both stay.
+const agent=navigator.userAgent||"";
+if(/Android/i.test(agent))document.getElementById("iphoneNote").hidden=true;
+else if(/iPhone|iPad|iPod/i.test(agent))document.getElementById("androidNote").hidden=true;
 let fragment="";
 try{fragment=decodeURIComponent(location.hash.slice(1));}catch(e){fragment="";}
 const code=readCode(fragment);
