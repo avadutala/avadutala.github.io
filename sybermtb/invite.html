@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101916">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>You are invited | Syber Trails</title>
+<meta name="description" content="An invitation to Syber Trails, the private mountain biking and hiking app for iPhone and Android.">
+<style>
+:root{color-scheme:dark;--bg:#101916;--panel:#192722;--border:#31483a;--ink:#edf6ed;--muted:#b2c0b5;--accent:#baf86c;--on:#101916}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#f6f8f3;--panel:#ffffff;--border:#cfd9cc;--ink:#14201a;--muted:#55645a;--accent:#3d6b00;--on:#ffffff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:16px;line-height:1.6}
+header{border-bottom:1px solid var(--border);padding:18px max(18px,calc((100vw - 640px)/2))}header a.brand{font-size:24px;font-weight:850;text-decoration:none;letter-spacing:-1px;color:var(--ink)}header .brand span{color:var(--accent)}
+a{color:var(--accent);text-underline-offset:3px}main{max-width:640px;margin:auto;padding:30px 22px 50px}
+h1{font-size:clamp(28px,6vw,42px);letter-spacing:-1.2px;line-height:1.1;margin:10px 0 12px;overflow-wrap:anywhere}h2{font-size:19px;line-height:1.3;margin:0 0 8px}p{margin:0 0 12px}
+.meta{color:var(--muted);font-size:14px}.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px 20px;margin:18px 0}.card p:last-child{margin:0}
+.buttons{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 4px}
+.button{display:inline-block;min-height:48px;padding:12px 18px;border-radius:12px;border:1px solid var(--accent);background:var(--accent);color:var(--on);font:inherit;font-weight:700;text-decoration:none;text-align:center;cursor:pointer;flex:1 1 200px}
+.button.plain{background:transparent;color:var(--accent)}.button.off{border-color:var(--border);background:transparent;color:var(--muted);cursor:default}
+.code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(22px,6.4vw,34px);font-weight:700;letter-spacing:1px;margin:8px 0 12px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+footer{max-width:640px;margin:auto;border-top:1px solid var(--border);padding:18px 22px 32px;color:var(--muted);font-size:14px}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:4px}[hidden]{display:none}
+</style>
+</head>
+<body>
+<header><a class="brand" href="./">Syber <span>Trails</span></a></header>
+<main>
+<h1 id="title">You are invited to Syber Trails</h1>
+<p class="meta">A private mountain biking and hiking community. Record rides and hikes, and share them with the friends you choose.</p>
+
+<div class="card">
+<h2>1. Install the app</h2>
+<div class="buttons">
+<a class="button" id="iphone" href="#">iPhone</a>
+<a class="button" id="android" href="#">Android</a>
+</div>
+<p class="meta" id="iphoneNote">On iPhone the app comes through Apple's TestFlight app, which is installed first.</p>
+</div>
+
+<div class="card" id="join">
+<h2>2. Create your account with this invitation</h2>
+<p>After installing, open this link again and tap the button below. Or choose <strong>Create account</strong> in the app and paste this code into <strong>Invitation code</strong>.</p>
+<p class="code" id="code" aria-label="Invitation code"></p>
+<div class="buttons">
+<button class="button plain" id="copy" type="button">Copy code</button>
+<a class="button" id="open" href="#">Open in Syber Trails</a>
+</div>
+<p class="meta" id="copied" role="status" aria-live="polite"></p>
+</div>
+
+<div class="card" id="none" hidden>
+<h2>This link has no invitation code</h2>
+<p>Ask the person who invited you to send the link again. You can also install the app and request an account without an invitation.</p>
+</div>
+
+<p class="meta">This page uses no cookies and no trackers. It asks the Syber Trails service for one thing: the first name of the person who invited you. <a href="./privacy.html">Privacy policy</a></p>
+</main>
+<footer>Syber Trails &middot; Independent mountain biking and hiking analytics <br><a href="./privacy.html">Privacy policy</a> &middot; <a href="./terms.html">Terms of use</a> &middot; <a href="./support.html">Support</a></footer>
+<script>
+"use strict";
+// ---------------------------------------------------------------------------------------------------------------
+// The two links the owner supplies. While one is empty its button says "Coming soon".
+// IPHONE_INSTALL_URL: the public TestFlight link of the Friends group
+// TODO ANDROID_INSTALL_URL: where the Android app is installed from (the Play testing link, or the page with the APK)
+const IPHONE_INSTALL_URL="https://testflight.apple.com/join/94DAagR4";
+const ANDROID_INSTALL_URL="";
+// The account service. It answers the first name behind an invitation that still works, and nothing else.
+const SERVICE_URL="https://sybermtb-community.avadutala.workers.dev";
+// ---------------------------------------------------------------------------------------------------------------
+const LETTERS="0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+// The code as the service reads it: any case, with or without dashes, O for 0, I and L for 1. Null: no invitation.
+function readCode(text){
+  const code=String(text||"").toUpperCase().replace(/[^0-9A-Z]/g,"").replace(/O/g,"0").replace(/[IL]/g,"1");
+  if(code.length!==16)return null;
+  for(const letter of code)if(!LETTERS.includes(letter))return null;
+  return code;
+}
+const dashed=code=>code.match(/.{4}/g).join("-");
+function install(id,url,name){
+  const button=document.getElementById(id),ready=/^https:\/\/[^\s"'<>]+$/.test(url);
+  if(ready){button.href=url;button.rel="noopener noreferrer";button.textContent="Install on "+name;return;}
+  button.removeAttribute("href");button.classList.add("off");button.setAttribute("aria-disabled","true");button.textContent=name+": coming soon";
+}
+install("iphone",IPHONE_INSTALL_URL,"iPhone");
+install("android",ANDROID_INSTALL_URL,"Android");
+let fragment="";
+try{fragment=decodeURIComponent(location.hash.slice(1));}catch(e){fragment="";}
+const code=readCode(fragment);
+if(!code){
+  document.getElementById("join").hidden=true;
+  document.getElementById("none").hidden=false;
+}else{
+  const shown=dashed(code);
+  document.getElementById("code").textContent=shown;
+  document.getElementById("open").href="sybertrails://join/"+shown;
+  document.getElementById("copy").addEventListener("click",async()=>{
+    const note=document.getElementById("copied");
+    try{await navigator.clipboard.writeText(shown);note.textContent="Copied.";}
+    catch(e){
+      const range=document.createRange();range.selectNodeContents(document.getElementById("code"));
+      const picked=getSelection();picked.removeAllRanges();picked.addRange(range);
+      note.textContent="Press and hold the code to copy it.";
+    }
+  });
+  // The name is put in as text, never as markup. Without an answer the page stays as it is.
+  fetch(SERVICE_URL+"/v1/join/card",{method:"POST",headers:{"content-type":"text/plain"},body:JSON.stringify({code:shown}),credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"})
+    .then(answer=>answer.ok?answer.json():null)
+    .then(card=>{
+      const name=card&&typeof card.name==="string"?card.name.trim().slice(0,30):"";
+      if(!name)return;
+      document.getElementById("title").textContent=name+" invited you to Syber Trails";
+      document.title=name+" invited you | Syber Trails";
+    })
+    .catch(()=>{});
+}
+</script>
+</body>
+</html>
